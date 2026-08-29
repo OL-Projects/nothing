@@ -2,327 +2,344 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Nothing.</title>
-<meta name="description" content="A button that does nothing. Click it as fast as you can. See your click stats over time. The whole world's count is real and live.">
+<meta name="description" content="A button that does nothing. Click the sphere. Watch ripples travel across it. Your clicks are saved forever; the world's count is live.">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://ol-projects.github.io/nothing/">
 <meta property="og:title" content="Nothing.">
-<meta property="og:description" content="A button that does nothing. Click it anyway. Your stats + the world's count, both real.">
+<meta property="og:description" content="A button that does nothing. Click the sphere; watch it ripple. Your stats + the world's count, both real.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ol-projects.github.io/nothing/">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root{
-    --bg:#050505; --ink:#f2f2f2; --dim:#7a7a7a; --dimmer:#3a3a3a;
-    --glow:#7cf3ff; --accent:#c9a2ff; --line:#161616; --panel:#0d0d12; --panelln:#1e1e28;
+    --bg:#040406; --ink:#f4f6fb; --dim:#8890a4; --dimmer:#3a3e4c;
+    --glow:#5fd0ff; --accent:#b79cff; --line:#171922; --panel:#0c0d13; --panelln:#1c1f2b;
+    --radius:16px;
   }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none}
-  html,body{height:100%; margin:0; overscroll-behavior:none; touch-action:manipulation}
-  body{
-    background:#050505; color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
-    min-height:100dvh; overflow-x:hidden; position:relative;
-  }
-  body::before{content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
-    background:radial-gradient(120% 90% at 50% 8%, #0e0e16 0%, #060608 55%, #000 100%);}
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none;
+    -webkit-font-smoothing:antialiased}
+  html,body{height:100%; margin:0; overscroll-behavior:none; touch-action:none}
+  body{background:#040406; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    min-height:100dvh; overflow-x:hidden; position:relative; letter-spacing:.01em}
 
-  /* ---- screens ---- */
+  /* WebGL canvas fills the screen behind everything */
+  #scene{position:fixed; inset:0; z-index:0; display:block; width:100%; height:100%; cursor:grab}
+  #scene.grabbing{cursor:grabbing}
+
+  .ic{width:1em; height:1em; display:inline-block; vertical-align:-.12em}
+
   .screen{position:relative; z-index:2; min-height:100dvh; display:none; flex-direction:column; align-items:center}
   .screen.active{display:flex}
-  #main{justify-content:center; text-align:center; padding:20px 20px 92px}
+  #main{justify-content:flex-start; text-align:center; padding:72px 20px 96px; pointer-events:none}
+  #main > *{pointer-events:auto}
 
-  h1{font-weight:200; letter-spacing:.2em; font-size:.95rem; color:var(--dim); margin:0}
-  .sub{color:var(--dimmer); font-size:.68rem; letter-spacing:.3em; text-transform:uppercase; margin:4px 0 26px}
+  .brand{font-weight:300; letter-spacing:.42em; font-size:.8rem; color:var(--dim); margin:0; text-indent:.42em}
+  .tagline{color:var(--dimmer); font-size:.62rem; letter-spacing:.34em; text-transform:uppercase; margin:6px 0 0}
 
-  .counts{display:flex; flex-direction:column; gap:2px; margin-bottom:24px; min-height:92px; justify-content:flex-end}
-  .you{font-size:clamp(3rem,17vw,6rem); font-weight:700; line-height:.95; letter-spacing:-.02em;
-    font-variant-numeric:tabular-nums; will-change:transform; transform:translateZ(0)}
-  .youlbl{font-size:.7rem; letter-spacing:.34em; text-transform:uppercase; color:var(--dimmer); margin-top:6px}
-
-  .btnwrap{position:relative; width:216px; height:216px; margin:4px auto 22px}
-  #btn{position:absolute; inset:0; width:100%; height:100%; border-radius:50%; cursor:pointer;
-    background:radial-gradient(circle at 50% 36%, #1c1c26, #0a0a0d 72%); border:1px solid #24252e; color:var(--ink);
-    box-shadow:0 0 0 1px #000, 0 22px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06);
-    will-change:transform; transform:translateZ(0); transition:box-shadow .3s ease;
-    display:flex; align-items:center; justify-content:center; outline:none; -webkit-touch-callout:none}
-  #btn.lit{box-shadow:0 0 0 1px #000, 0 0 60px rgba(124,243,255,.18), 0 22px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07)}
-  #btn .q{font-size:3rem; font-weight:200; color:var(--glow); opacity:.85; text-shadow:0 0 26px rgba(124,243,255,.4); pointer-events:none}
-  .btn-pressed{transform:scale(.93) translateZ(0) !important}
-  #fx{position:absolute; inset:-40px; pointer-events:none; z-index:1}
-  .ripple{position:absolute; left:50%; top:50%; width:216px; height:216px; margin:-108px 0 0 -108px;
-    border-radius:50%; border:2px solid var(--glow); opacity:0; will-change:transform,opacity}
-
-  .rate{color:var(--accent); font-size:.78rem; margin-top:2px; min-height:1.1em; opacity:.85; font-variant-numeric:tabular-nums}
+  /* count — the hero number, centered over the sphere */
+  .hero{position:fixed; top:0; left:0; right:0; bottom:0; z-index:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; pointer-events:none; transform:translateY(-8px)}
+  .you{font-size:clamp(2.6rem,14vw,5rem); font-weight:600; line-height:.95; letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 2px 40px rgba(95,208,255,.4), 0 0 12px rgba(0,0,0,.5);
+    will-change:transform; transform:translateZ(0)}
+  .youlbl{font-size:.6rem; letter-spacing:.36em; text-transform:uppercase; color:#aab3c9; margin-top:96px;
+    text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .rate{color:var(--accent); font-size:.76rem; margin-top:14px; min-height:1.1em; opacity:.9;
+    font-variant-numeric:tabular-nums; letter-spacing:.02em}
   .cps-hi{color:var(--glow)}
+  .hint{position:fixed; bottom:118px; left:0; right:0; text-align:center; color:var(--dimmer);
+    font-size:.66rem; letter-spacing:.14em; z-index:1; pointer-events:none; transition:opacity .6s}
 
-  /* live world total near lower part of main page */
-  .world{position:fixed; left:0; right:0; bottom:48px; z-index:3; color:var(--dim); font-size:.92rem; letter-spacing:.02em; text-align:center}
-  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:700}
-  .world .live{display:inline-block; width:7px; height:7px; border-radius:50%; background:#37d67a; margin-right:7px;
-    box-shadow:0 0 8px #37d67a; vertical-align:middle; animation:pulse 2s infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-  .worldlbl{font-size:.64rem; letter-spacing:.28em; text-transform:uppercase; color:var(--dimmer); margin-top:3px}
+  /* live world total */
+  .world{position:fixed; left:0; right:0; bottom:52px; z-index:3; text-align:center; color:var(--dim); font-size:.9rem}
+  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:600}
+  .world .live{display:inline-block; width:6px; height:6px; border-radius:50%; background:#3ad07f; margin-right:8px;
+    box-shadow:0 0 10px #3ad07f; vertical-align:middle; animation:pulse 2.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .worldlbl{font-size:.58rem; letter-spacing:.3em; text-transform:uppercase; color:var(--dimmer); margin-top:4px}
 
-  /* top bar (profile chip + nav) */
-  .topbar{position:fixed; top:0; left:0; right:0; z-index:4; display:flex; justify-content:space-between; align-items:center;
-    padding:12px 14px; pointer-events:none}
-  .topbar button{pointer-events:auto}
-  .chip{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--panelln);
-    border-radius:999px; padding:5px 12px 5px 5px; cursor:pointer; color:var(--ink); font-size:.82rem}
+  /* top bar */
+  .topbar{position:fixed; top:0; left:0; right:0; z-index:5; display:flex; justify-content:space-between;
+    align-items:center; padding:14px 15px; padding-top:max(14px,env(safe-area-inset-top))}
+  .chip{display:flex; align-items:center; gap:9px; background:rgba(12,13,19,.7); backdrop-filter:blur(12px);
+    border:1px solid var(--panelln); border-radius:999px; padding:6px 14px 6px 6px; cursor:pointer;
+    color:var(--ink); font-size:.82rem; font-weight:450}
   .avatar{width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    font-size:.95rem; background:#1a1a22; overflow:hidden; flex:none}
+    font-size:.95rem; background:#161822; overflow:hidden; flex:none; color:var(--glow)}
   .avatar img{width:100%; height:100%; object-fit:cover}
-  .navbtn{background:var(--panel); border:1px solid var(--panelln); border-radius:999px; color:var(--dim);
-    padding:6px 13px; cursor:pointer; font-size:.8rem}
-  .navbtn:hover{color:var(--ink)}
+  .avatar .ic{width:16px; height:16px}
+  .nav{display:flex; gap:8px}
+  .navbtn{display:flex; align-items:center; gap:7px; background:rgba(12,13,19,.7); backdrop-filter:blur(12px);
+    border:1px solid var(--panelln); border-radius:999px; color:var(--dim); padding:8px 14px; cursor:pointer; font-size:.8rem}
+  .navbtn .ic{width:15px; height:15px}
+  .navbtn:hover{color:var(--ink); border-color:#2a2e3c}
 
-  /* stats/profile/leaderboard screens */
-  .sheet{width:100%; max-width:520px; padding:64px 18px 96px}
-  .sheet h2{font-weight:300; letter-spacing:.05em; font-size:1.25rem; margin:0 0 4px}
-  .sheet .muted{color:var(--dim); font-size:.85rem; margin-bottom:20px}
-  .card{background:var(--panel); border:1px solid var(--panelln); border-radius:14px; padding:16px; margin:12px 0}
+  /* sheets */
+  .sheet{width:100%; max-width:540px; padding:76px 20px 100px}
+  .sheet h2{font-weight:400; letter-spacing:.02em; font-size:1.35rem; margin:0 0 4px; display:flex; align-items:center; gap:10px}
+  .sheet h2 .ic{width:20px; height:20px; color:var(--glow)}
+  .sheet .muted{color:var(--dim); font-size:.85rem; margin-bottom:22px; line-height:1.5}
+  .card{background:rgba(12,13,19,.72); backdrop-filter:blur(14px); border:1px solid var(--panelln);
+    border-radius:var(--radius); padding:18px; margin:12px 0}
   .statgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
-  .stat{background:var(--panel); border:1px solid var(--panelln); border-radius:12px; padding:12px 8px; text-align:center}
-  .stat .v{font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
-  .stat .k{font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dimmer); margin-top:3px}
-  .charttitle{font-size:.78rem; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:6px 0 12px}
+  .stat{background:rgba(12,13,19,.72); backdrop-filter:blur(14px); border:1px solid var(--panelln);
+    border-radius:13px; padding:14px 8px; text-align:center}
+  .stat .v{font-size:1.55rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink)}
+  .stat .k{font-size:.62rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dimmer); margin-top:4px}
+  .charttitle{font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:2px 0 14px;
+    display:flex; align-items:center; gap:8px}
+  .charttitle .ic{width:14px; height:14px; color:var(--dim)}
   svg.chart{width:100%; display:block}
-  .field{margin:14px 0}
-  .field label{display:block; font-size:.78rem; color:var(--dim); margin-bottom:6px; letter-spacing:.04em}
-  .field input[type=text]{width:100%; background:#111; border:1px solid var(--panelln); border-radius:10px;
-    color:var(--ink); padding:11px 12px; font-size:1rem; -webkit-user-select:text; user-select:text}
-  .avatarpick{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px}
-  .avatarpick .opt{width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    font-size:1.2rem; background:#14141c; border:1px solid var(--panelln); cursor:pointer}
-  .avatarpick .opt.sel{border-color:var(--glow); box-shadow:0 0 0 1px var(--glow)}
-  .note{color:var(--dimmer); font-size:.76rem; margin-top:8px; line-height:1.5}
-  .row{display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:20px}
-  button.act{background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:999px;
-    padding:9px 16px; font-size:.8rem; cursor:pointer; transition:all .2s}
-  button.act:hover{color:var(--ink); border-color:#2a2a2a}
-  button.act.primary{color:var(--glow); border-color:rgba(124,243,255,.22)}
-  .lbnote{background:rgba(201,162,255,.06); border:1px solid rgba(201,162,255,.2); border-radius:12px;
-    padding:14px; color:var(--accent); font-size:.84rem; line-height:1.55}
+  .field{margin:16px 0}
+  .field label{display:block; font-size:.76rem; color:var(--dim); margin-bottom:8px; letter-spacing:.04em}
+  .field input[type=text]{width:100%; background:#0a0b10; border:1px solid var(--panelln); border-radius:11px;
+    color:var(--ink); padding:12px 13px; font-size:1rem; -webkit-user-select:text; user-select:text; outline:none}
+  .field input[type=text]:focus{border-color:var(--glow)}
+  .avatarpick{display:grid; grid-template-columns:repeat(5,1fr); gap:9px; margin-top:4px}
+  .avatarpick .opt{aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:1.3rem; background:#101219; border:1px solid var(--panelln); cursor:pointer; color:var(--dim)}
+  .avatarpick .opt .ic{width:20px; height:20px}
+  .avatarpick .opt.sel{border-color:var(--glow); color:var(--glow); box-shadow:0 0 0 1px var(--glow)}
+  .note{color:var(--dimmer); font-size:.75rem; margin-top:10px; line-height:1.6}
+  .row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:22px}
+  button.act{display:flex; align-items:center; gap:7px; background:transparent; color:var(--dim);
+    border:1px solid var(--line); border-radius:999px; padding:10px 17px; font-size:.8rem; cursor:pointer; transition:all .2s}
+  button.act .ic{width:15px; height:15px}
+  button.act:hover{color:var(--ink); border-color:#2a2e3c}
+  button.act.primary{color:var(--glow); border-color:rgba(95,208,255,.28)}
+  .lbnote{background:rgba(183,156,255,.06); border:1px solid rgba(183,156,255,.2); border-radius:13px;
+    padding:15px; color:var(--accent); font-size:.83rem; line-height:1.6}
+  .uploadlbl{display:inline-flex; align-items:center; gap:8px; cursor:pointer; color:var(--dim);
+    border:1px solid var(--panelln); border-radius:999px; padding:9px 15px; font-size:.8rem}
+  .uploadlbl .ic{width:15px; height:15px}
 
-  .foot{position:fixed; bottom:12px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.66rem; text-align:center}
+  .foot{position:fixed; bottom:14px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.64rem; text-align:center}
   body.sheeting .foot{display:none}
-  .foot a{color:var(--dimmer); text-decoration:none; border-bottom:1px solid #1a1a1a}
-  .toast{position:fixed; bottom:64px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
-    background:#111; border:1px solid #262626; color:var(--ink); padding:9px 15px; border-radius:10px;
-    font-size:.8rem; opacity:0; transition:all .3s; max-width:90vw; text-align:center}
+  .foot a{color:var(--dimmer); text-decoration:none; border-bottom:1px solid #191b24}
+  .toast{position:fixed; bottom:70px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
+    background:rgba(16,18,25,.95); backdrop-filter:blur(12px); border:1px solid #262a36; color:var(--ink);
+    padding:11px 17px; border-radius:12px; font-size:.8rem; opacity:0; transition:all .3s; max-width:90vw; text-align:center}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
   .hidden{display:none !important}
 </style>
 </head>
 <body>
+<canvas id="scene"></canvas>
 
 <div class="topbar">
-  <button class="chip" id="chip"><span class="avatar" id="chipAv">🙂</span><span id="chipName">Guest</span></button>
-  <div style="display:flex; gap:8px">
-    <button class="navbtn" id="navStats">Stats</button>
-    <button class="navbtn" id="navBoard">Ranks</button>
+  <button class="chip" id="chip"><span class="avatar" id="chipAv"></span><span id="chipName">Guest</span></button>
+  <div class="nav">
+    <button class="navbtn" id="navStats"><span id="icStats"></span>Stats</button>
+    <button class="navbtn" id="navBoard"><span id="icRanks"></span>Ranks</button>
   </div>
 </div>
 
-<!-- MAIN -->
-<section class="screen active" id="main">
-  <h1>NOTHING</h1>
-  <div class="sub">click it. it does nothing.</div>
-  <div class="counts"><div class="you" id="youN">0</div><div class="youlbl">your clicks</div></div>
-  <div class="btnwrap"><div id="fx"></div><button id="btn" aria-label="A button that does nothing"><span class="q">?</span></button></div>
+<!-- MAIN: sphere is the canvas; hero number floats over it -->
+<div class="hero" id="hero">
+  <div class="you" id="youN">0</div>
+  <div class="youlbl">your clicks</div>
   <div class="rate" id="rate"></div>
-  <div class="world">
-    <div><span class="live"></span>the world has clicked nothing <span class="n" id="worldN">…</span> times</div>
-    <div class="worldlbl">live · everyone · combined</div>
-  </div>
+</div>
+<div class="hint" id="hint">tap the sphere · drag to look around</div>
+
+<section class="screen active" id="main">
+  <p class="brand">NOTHING</p>
+  <p class="tagline">it does nothing</p>
 </section>
+
+<div class="world" id="worldWrap">
+  <div><span class="live"></span>the world has clicked nothing <span class="n" id="worldN">…</span> times</div>
+  <div class="worldlbl">live · everyone · combined</div>
+</div>
 
 <!-- STATS -->
-<section class="screen" id="stats">
-  <div class="sheet">
-    <h2>Your nothing</h2>
-    <div class="muted" id="statsSub">A record of time well spent.</div>
-    <div class="statgrid">
-      <div class="stat"><div class="v" id="sTotal">0</div><div class="k">all time</div></div>
-      <div class="stat"><div class="v" id="sToday">0</div><div class="k">today</div></div>
-      <div class="stat"><div class="v" id="sHour">0</div><div class="k">this hour</div></div>
-    </div>
-    <div class="card">
-      <div class="charttitle">Clicks by hour of day</div>
-      <svg class="chart" id="hourChart" viewBox="0 0 340 140" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="note" id="peakNote"></div>
-    </div>
-    <div class="card">
-      <div class="charttitle">Clicks by day (last 14)</div>
-      <svg class="chart" id="dayChart" viewBox="0 0 340 140" preserveAspectRatio="none" aria-hidden="true"></svg>
-    </div>
-    <div class="row">
-      <button class="act primary" id="statsBack">← Back to the button</button>
-      <button class="act" id="statsShare">Share</button>
-    </div>
+<section class="screen" id="stats"><div class="sheet">
+  <h2><span id="icStatsH"></span>Your nothing</h2>
+  <div class="muted" id="statsSub">A record of time well spent.</div>
+  <div class="statgrid">
+    <div class="stat"><div class="v" id="sTotal">0</div><div class="k">all time</div></div>
+    <div class="stat"><div class="v" id="sToday">0</div><div class="k">today</div></div>
+    <div class="stat"><div class="v" id="sHour">0</div><div class="k">this hour</div></div>
   </div>
-</section>
+  <div class="card">
+    <div class="charttitle"><span id="icClock"></span>Clicks by hour of day</div>
+    <svg class="chart" id="hourChart" viewBox="0 0 340 130" preserveAspectRatio="none"></svg>
+    <div class="note" id="peakNote"></div>
+  </div>
+  <div class="card">
+    <div class="charttitle"><span id="icCal"></span>Clicks by day (last 14)</div>
+    <svg class="chart" id="dayChart" viewBox="0 0 340 130" preserveAspectRatio="none"></svg>
+  </div>
+  <div class="row">
+    <button class="act primary" id="statsBack"><span id="icBack1"></span>Back</button>
+    <button class="act" id="statsShare"><span id="icShare1"></span>Share</button>
+  </div>
+</div></section>
 
 <!-- PROFILE -->
-<section class="screen" id="profile">
-  <div class="sheet">
-    <h2>Your profile</h2>
-    <div class="muted">Optional. Local to this device. Nothing is required, nothing is sent.</div>
-    <div class="field">
-      <label>Nickname (optional)</label>
-      <input type="text" id="pName" maxlength="24" placeholder="e.g. VoidSurfer" autocomplete="off">
-    </div>
-    <div class="field">
-      <label>Avatar (optional)</label>
-      <div class="avatarpick" id="avatarPick"></div>
-      <div style="margin-top:10px">
-        <label class="act" style="display:inline-block; cursor:pointer">
-          Upload image <input type="file" id="pImg" accept="image/*" style="display:none">
-        </label>
-      </div>
-    </div>
-    <div class="note">No email, no phone, no account — ever. Your name and picture live only in this browser's storage and never leave your device. You can clear them anytime.</div>
-    <div class="row">
-      <button class="act primary" id="profSave">Save</button>
-      <button class="act" id="profClear">Clear profile</button>
-      <button class="act" id="profBack">← Back</button>
-    </div>
+<section class="screen" id="profile"><div class="sheet">
+  <h2><span id="icUserH"></span>Your profile</h2>
+  <div class="muted">Optional. Local to this device. Nothing is required, nothing is sent.</div>
+  <div class="field"><label>Nickname (optional)</label>
+    <input type="text" id="pName" maxlength="24" placeholder="e.g. VoidSurfer" autocomplete="off"></div>
+  <div class="field"><label>Avatar (optional)</label>
+    <div class="avatarpick" id="avatarPick"></div>
+    <div style="margin-top:12px"><label class="uploadlbl"><span id="icUpload"></span>Upload image
+      <input type="file" id="pImg" accept="image/*" style="display:none"></label></div>
   </div>
-</section>
+  <div class="note">No email, no phone, no account — ever. Your name and picture live only in this browser and never leave your device.</div>
+  <div class="row">
+    <button class="act primary" id="profSave"><span id="icCheck"></span>Save</button>
+    <button class="act" id="profClear"><span id="icX"></span>Clear</button>
+    <button class="act" id="profBack"><span id="icBack2"></span>Back</button>
+  </div>
+</div></section>
 
-<!-- LEADERBOARD -->
-<section class="screen" id="board">
-  <div class="sheet">
-    <h2>Ranks</h2>
-    <div class="muted">Where you stand.</div>
-    <div class="statgrid">
-      <div class="stat"><div class="v" id="bYou">0</div><div class="k">your clicks</div></div>
-      <div class="stat"><div class="v" id="bWorld">…</div><div class="k">world clicks</div></div>
-      <div class="stat"><div class="v" id="bShare">0%</div><div class="k">your share</div></div>
-    </div>
-    <div class="card">
-      <div class="charttitle">Your personal bests</div>
-      <div id="bests" style="color:var(--dim); font-size:.9rem; line-height:1.8"></div>
-    </div>
-    <div class="lbnote" id="globalLbNote">
-      <b>Planet-wide leaderboard of every human:</b> coming, honestly. Building a real global
-      leaderboard of named players needs a tiny server to hold everyone's scores safely
-      (a purely free, no-server version would let anyone forge entries). That one piece is
-      staged for the owner to switch on. Until then, your ranks above are 100% real and your
-      profile is truly private.
-    </div>
-    <div class="row"><button class="act primary" id="boardBack">← Back</button></div>
+<!-- RANKS -->
+<section class="screen" id="board"><div class="sheet">
+  <h2><span id="icRanksH"></span>Ranks</h2>
+  <div class="muted">Where you stand.</div>
+  <div class="statgrid">
+    <div class="stat"><div class="v" id="bYou">0</div><div class="k">your clicks</div></div>
+    <div class="stat"><div class="v" id="bWorld">…</div><div class="k">world clicks</div></div>
+    <div class="stat"><div class="v" id="bShare">0%</div><div class="k">your share</div></div>
   </div>
-</section>
+  <div class="card">
+    <div class="charttitle"><span id="icMedal"></span>Your personal bests</div>
+    <div id="bests" style="color:var(--dim); font-size:.9rem; line-height:2"></div>
+  </div>
+  <div class="lbnote" id="globalLbNote">
+    <b>Planet-wide leaderboard of every human:</b> coming, honestly. A real global board of
+    named players needs a small server to hold everyone's scores safely (a purely free,
+    no-server version would let anyone forge entries). That one piece is staged for the owner
+    to switch on. Until then your ranks above are 100% real and your profile is truly private.
+  </div>
+  <div class="row"><button class="act primary" id="boardBack"><span id="icBack3"></span>Back</button></div>
+</div></section>
 
 <div class="toast" id="toast"></div>
-<div class="foot"><span>Nothing™ · free · no ads · nothing personal collected</span> · <a href="https://github.com/OL-Projects/nothing" rel="noopener">source</a></div>
+<div class="foot"><span>Nothing — free · no ads · nothing personal collected</span> · <a href="https://github.com/OL-Projects/nothing" rel="noopener">source</a></div>
 
 <script type="module">
+import { initGL } from './src/gl.js';
+import { icons, avatarIcons } from './src/icons.js';
 const $=(s)=>document.querySelector(s);
 const COUNTER='https://abacus.jasoncameron.dev';
 const NS='nothing-prod-ol', KEY='worldclicks';
-const TOKEN='7377bc51-13d7-4867-8038-da75a31de509'; // increments a public clicks integer only; no user data exists
+const TOKEN='7377bc51-13d7-4867-8038-da75a31de509';
 
-// ===== inlined tested logic (mirrors src/logic.js, covered by node --test) =====
+// ===== icons into the DOM =====
+const setIc=(id,name)=>{const el=$('#'+id); if(el) el.innerHTML=icons[name];};
+setIc('icStats','stats');setIc('icRanks','ranks');setIc('icStatsH','stats');setIc('icRanksH','ranks');
+setIc('icUserH','user');setIc('icClock','clock');setIc('icCal','calendar');setIc('icMedal','medal');
+setIc('icUpload','upload');setIc('icCheck','check');setIc('icX','x');setIc('icShare1','share');
+setIc('icBack1','back');setIc('icBack2','back');setIc('icBack3','back');
+
+// ===== tested logic (mirrors src/logic.js) =====
 function titleFor(n){return n>=5000?'Legend of the Void':n>=1000?'Nothing Incarnate':n>=500?'Devout Clicker':n>=200?'Committed':n>=50?'Repeat Offender':n>=10?'Curious':n>=1?'Initiate':'';}
 function bucketKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'),h=String(d.getHours()).padStart(2,'0');return `${y}-${m}-${day}|${h}`;}
 function dayKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`;}
-function totalClicks(b){let t=0;for(const k in b)t+=b[k];return t;}
 function clicksOnDay(b,d){const p=dayKey(d)+'|';let t=0;for(const k in b){if(k.startsWith(p))t+=b[k];}return t;}
 function clicksInHour(b,d){return b[bucketKey(d)]||0;}
 function byHourOfDay(b){const o=new Array(24).fill(0);for(const k in b){const hh=Number(k.split('|')[1]);if(hh>=0&&hh<24)o[hh]+=b[k];}return o;}
 function byDay(b,today,days){const o=[];for(let i=days-1;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);o.push({day:dayKey(d),count:clicksOnDay(b,d)});}return o;}
 function peakHour(b){const a=byHourOfDay(b);let best=0;for(let h=1;h<24;h++){if(a[h]>a[best])best=h;}return{hour:best,count:a[best]};}
 
-// ===== inlined tested persistence (mirrors src/persist.js, covered by node --test) =====
-function mergeBuckets(a,b){const o={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);
-  for(const k of ks){o[k]=Math.max((a&&a[k])||0,(b&&b[k])||0);}return o;}
+// ===== tested persistence (mirrors src/persist.js) =====
+function mergeBuckets(a,b){const o={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);for(const k of ks){o[k]=Math.max((a&&a[k])||0,(b&&b[k])||0);}return o;}
 function sumBuckets(b){let t=0;for(const k in b)t+=b[k];return t;}
-function reconcile(idb,ls,scalar,recKey){const merged=mergeBuckets(idb||{},ls||{});let total=sumBuckets(merged);
-  const sc=Number(scalar)||0;if(sc>total){merged[recKey]=(merged[recKey]||0)+(sc-total);total=sc;}return{buckets:merged,total};}
+function reconcile(idb,ls,scalar,recKey){const merged=mergeBuckets(idb||{},ls||{});let total=sumBuckets(merged);const sc=Number(scalar)||0;if(sc>total){merged[recKey]=(merged[recKey]||0)+(sc-total);total=sc;}return{buckets:merged,total};}
 const DB_NAME='nothing_db',STORE='state';
-function openDB(){return new Promise((res,rej)=>{if(!('indexedDB'in window))return rej(new Error('no-idb'));
-  const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);
-  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function idbGet(key){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readonly');
-  const g=tx.objectStore(STORE).get(key);g.onsuccess=()=>{db.close();res(g.result);};g.onerror=()=>{db.close();res(undefined);};});}catch(e){return undefined;}}
-async function idbSet(key,val){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readwrite');
-  tx.objectStore(STORE).put(val,key);tx.oncomplete=()=>{db.close();res(true);};tx.onerror=()=>{db.close();res(false);};});}catch(e){return false;}}
+function openDB(){return new Promise((res,rej)=>{if(!('indexedDB'in window))return rej(new Error('no-idb'));const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(key){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readonly');const g=tx.objectStore(STORE).get(key);g.onsuccess=()=>{db.close();res(g.result);};g.onerror=()=>{db.close();res(undefined);};});}catch(e){return undefined;}}
+async function idbSet(key,val){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(val,key);tx.oncomplete=()=>{db.close();res(true);};tx.onerror=()=>{db.close();res(false);};});}catch(e){return false;}}
+const LS=(()=>{try{const t='__n';window.localStorage.setItem(t,'1');window.localStorage.removeItem(t);return window.localStorage;}catch(e){const m={};return{getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];}};}})();
 
-// safe localStorage (private mode can throw)
-const LS=(()=>{try{const t='__n';window.localStorage.setItem(t,'1');window.localStorage.removeItem(t);return window.localStorage;}
-  catch(e){const m={};return{getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];}};}})();
-
-// ===== state (loaded synchronously from LS first; IDB reconciled async right after) =====
+// ===== state =====
 let buckets={};
 try{ buckets=JSON.parse(LS.getItem('nothing_buckets')||'{}'); }catch(e){ buckets={}; }
 let mine=sumBuckets(buckets);
-// migrate legacy flat counter
 if(mine===0){ const old=Number(LS.getItem('nothing_clicks')||0); if(old>0){ buckets[bucketKey(new Date())]=old; mine=old; } }
-// scalar redundancy: if a scalar total survived but buckets were wiped, recover it
 { const sc=Number(LS.getItem('nothing_total')||0); if(sc>mine){ buckets['~recovered']=(buckets['~recovered']||0)+(sc-mine); mine=sc; } }
 let pendingWorld=0, worldTotal=null;
-let profile={ name:LS.getItem('nothing_name')||'', av:LS.getItem('nothing_av')||'🙂', img:LS.getItem('nothing_img')||'' };
+let profile={ name:LS.getItem('nothing_name')||'', av:LS.getItem('nothing_av')||'orbit', img:LS.getItem('nothing_img')||'' };
 let bestDay=Number(LS.getItem('nothing_bestday')||0);
 let bestCps=Number(LS.getItem('nothing_bestcps')||0);
+let dirty=true, displayMine=mine;
+const youEl=$('#youN'); youEl.textContent=mine.toLocaleString();
 
-// Async: reconcile with IndexedDB (the durable store) — heals either store from the other,
-// never shrinks the total. Runs once at startup before the user can lose anything.
 (async()=>{
-  const idbBuckets=await idbGet('buckets');
-  const idbTotal=await idbGet('total');
+  const idbBuckets=await idbGet('buckets'); const idbTotal=await idbGet('total');
   const r=reconcile(idbBuckets, buckets, Math.max(Number(idbTotal)||0, Number(LS.getItem('nothing_total')||0)), '~recovered');
-  buckets=r.buckets; mine=r.total; displayMine=mine; dirty=true;
-  youEl.textContent=mine.toLocaleString();
-  persist(); // write the healed state back to BOTH stores immediately
+  buckets=r.buckets; mine=r.total; displayMine=mine; dirty=true; youEl.textContent=mine.toLocaleString(); persist();
 })();
-
-// Ask the browser to protect our storage from eviction (best-effort; granted on real
-// engagement / installed PWA). We never rely on it — the layering stands regardless.
 if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
 
-// ===== high-perf click loop =====
-const btn=$('#btn'), youEl=$('#youN'), fx=$('#fx');
-let dirty=true, displayMine=mine; youEl.textContent=mine.toLocaleString();
-const POOL=14, ripples=[];
-for(let i=0;i<POOL;i++){const r=document.createElement('div');r.className='ripple';fx.appendChild(r);ripples.push(r);}
-let rp=0;
-function fireRipple(){const el=ripples[rp];rp=(rp+1)%POOL;el.getAnimations?.().forEach(a=>a.cancel());
-  el.animate([{transform:'scale(.55) translateZ(0)',opacity:.55},{transform:'scale(1.15) translateZ(0)',opacity:0}],{duration:520,easing:'cubic-bezier(.2,.7,.3,1)'});}
+// ===== WebGL sphere =====
+const canvas=$('#scene');
+const glscene=initGL(canvas);
+let hintFaded=false;
+
+// ===== high-perf click loop (click path never touches GL beyond queuing a ripple) =====
 let clickTimes=[]; function pushCT(t){clickTimes.push(t);if(clickTimes.length>60)clickTimes.shift();}
 let lastHaptic=0; function haptic(t){if(navigator.vibrate&&t-lastHaptic>28){navigator.vibrate(4);lastHaptic=t;}}
 let curBucketKey=bucketKey(new Date()), curBucketTs=Date.now();
-let pressClearAt=0;
-function onPress(){
+function registerClick(u,v){
   mine++; pendingWorld++;
-  // bucket by hour (recompute key only ~every few sec to stay cheap)
   const now=Date.now();
   if(now-curBucketTs>3000){ curBucketKey=bucketKey(new Date()); curBucketTs=now; }
   buckets[curBucketKey]=(buckets[curBucketKey]||0)+1;
-  const t=performance.now(); pushCT(t); haptic(t); dirty=true; fireRipple();
-  btn.classList.add('btn-pressed'); btn.classList.add('lit'); pressClearAt=t+70;
+  const t=performance.now(); pushCT(t); haptic(t); dirty=true;
+  if(glscene) glscene.addRipple(u,v,1.0+Math.min(1.0,cpsNow()/12));  // ripple from exact click point
+  if(!hintFaded){ hintFaded=true; const h=$('#hint'); if(h) h.style.opacity='0'; }
 }
-btn.addEventListener('pointerdown', onPress, {passive:true});
-btn.addEventListener('click', e=>e.preventDefault());
-btn.addEventListener('keydown', e=>{ if(e.code==='Space'||e.code==='Enter'){e.preventDefault();onPress();}});
-
-const rateEl=$('#rate');
 function cpsNow(){const now=performance.now();return clickTimes.filter(t=>now-t<1000).length;}
-let lastRate=-1;
-function frame(now){
+
+// pointer: distinguish a tap (click) from a drag (orbit look-around)
+let down=null, dragged=false, orbX=0, orbY=0;
+canvas.addEventListener('pointerdown', e=>{
+  down={x:e.clientX,y:e.clientY,id:e.pointerId,t:performance.now(), ox:orbX, oy:orbY};
+  dragged=false; canvas.classList.add('grabbing');
+}, {passive:true});
+canvas.addEventListener('pointermove', e=>{
+  if(!down) return;
+  const dx=e.clientX-down.x, dy=e.clientY-down.y;
+  if(Math.abs(dx)>6||Math.abs(dy)>6) dragged=true;
+  if(dragged){
+    orbX=down.ox + dx*0.005;
+    orbY=Math.max(-1.1,Math.min(1.1, down.oy + dy*0.005));
+    if(glscene) glscene.setPointer(orbX, orbY);
+  }
+}, {passive:true});
+canvas.addEventListener('pointerup', e=>{
+  canvas.classList.remove('grabbing');
+  if(down && !dragged){
+    // it's a tap → click; u,v in 0..1 top-down screen space
+    const u=e.clientX/window.innerWidth, v=e.clientY/window.innerHeight;
+    registerClick(u,v);
+  }
+  down=null;
+}, {passive:true});
+canvas.addEventListener('pointercancel', ()=>{ down=null; canvas.classList.remove('grabbing'); }, {passive:true});
+// keyboard space = click at center
+addEventListener('keydown', e=>{ if((e.code==='Space'||e.code==='Enter') && $('#main').classList.contains('active')){ e.preventDefault(); registerClick(0.5,0.5); }});
+
+// ===== number render pump =====
+const rateEl=$('#rate'); let lastRate=-1;
+function frame(){
   if(dirty){
     if(displayMine!==mine){const diff=mine-displayMine;displayMine=Math.abs(diff)<=2?mine:displayMine+Math.ceil(diff*0.5);
       youEl.textContent=displayMine.toLocaleString();
-      youEl.animate?.([{transform:'scale(1.14) translateZ(0)'},{transform:'scale(1) translateZ(0)'}],{duration:120,easing:'ease-out'});
+      youEl.animate?.([{transform:'scale(1.12) translateZ(0)'},{transform:'scale(1) translateZ(0)'}],{duration:110,easing:'ease-out'});
     } else dirty=false;
   }
-  if(pressClearAt&&now>pressClearAt){btn.classList.remove('btn-pressed');btn.classList.remove('lit');pressClearAt=0;}
   const c=cpsNow(); if(c!==lastRate){lastRate=c; if(c>bestCps){bestCps=c;LS.setItem('nothing_bestcps',String(c));}
-    rateEl.innerHTML=c>=1?`${c} click${c>1?'s':''}/sec ${c>=8?'<span class="cps-hi">🔥 unstoppable</span>':c>=4?'— nice':''}`:'';}
+    rateEl.innerHTML=c>=1?`${c} click${c>1?'s':''}/sec ${c>=8?'<span class="cps-hi">unstoppable</span>':c>=4?'— nice':''}`:'';}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -331,116 +348,67 @@ requestAnimationFrame(frame);
 const worldEl=$('#worldN');
 function renderWorld(){worldEl.textContent=((worldTotal||0)+pendingWorld).toLocaleString();}
 async function fetchWorld(){try{const r=await fetch(`${COUNTER}/get/${NS}/${KEY}`,{cache:'no-store'});const d=await r.json();if(typeof d.value==='number'){worldTotal=d.value;renderWorld();}}catch(e){}}
-async function syncWorld(){
-  if(pendingWorld<=0){ persist(); return; }
-  const batch=pendingWorld; pendingWorld=0; persist();
-  try{const r=await fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`}});
-    const d=await r.json(); if(typeof d.value==='number')worldTotal=d.value; renderWorld();
-  }catch(e){ pendingWorld+=batch; }
-}
-function persist(){
-  // localStorage mirror (synchronous, crash-safe) + redundant scalar total
-  const total=sumBuckets(buckets);
-  LS.setItem('nothing_buckets',JSON.stringify(buckets));
-  LS.setItem('nothing_total',String(total));
-  const td=clicksOnDay(buckets,new Date()); if(td>bestDay){bestDay=td;LS.setItem('nothing_bestday',String(bestDay));}
-  // IndexedDB durable write-through (async, eviction-protected) — buckets + scalar
-  idbSet('buckets',buckets); idbSet('total',total);
-}
-fetchWorld(); setInterval(syncWorld,2500); setInterval(fetchWorld,8000);
-setInterval(persist, 4000); // extra safety net independent of click sync
-function hardFlush(){ persist(); if(pendingWorld>0){const b=pendingWorld;pendingWorld=0;
-  fetch(`${COUNTER}/update/${NS}/${KEY}?value=${b}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=b;});}}
+async function syncWorld(){ if(pendingWorld<=0){persist();return;} const batch=pendingWorld;pendingWorld=0;persist();
+  try{const r=await fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`}});const d=await r.json();if(typeof d.value==='number')worldTotal=d.value;renderWorld();}catch(e){pendingWorld+=batch;}}
+function persist(){ const total=sumBuckets(buckets); LS.setItem('nothing_buckets',JSON.stringify(buckets)); LS.setItem('nothing_total',String(total));
+  const td=clicksOnDay(buckets,new Date()); if(td>bestDay){bestDay=td;LS.setItem('nothing_bestday',String(bestDay));} idbSet('buckets',buckets); idbSet('total',total); }
+fetchWorld(); setInterval(syncWorld,2500); setInterval(fetchWorld,8000); setInterval(persist,4000);
+function hardFlush(){ persist(); if(pendingWorld>0){const b=pendingWorld;pendingWorld=0;fetch(`${COUNTER}/update/${NS}/${KEY}?value=${b}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=b;});}}
 addEventListener('visibilitychange',()=>{ if(document.hidden) hardFlush(); });
-addEventListener('pagehide', hardFlush);
-addEventListener('beforeunload', ()=>persist());
+addEventListener('pagehide', hardFlush); addEventListener('beforeunload', ()=>persist());
 
 // ===== navigation =====
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$('#'+id).classList.add('active');
-  document.body.classList.toggle('sheeting', id!=='main');
+  const sheeting=id!=='main'; document.body.classList.toggle('sheeting',sheeting);
+  $('#hero').style.display=sheeting?'none':'flex'; $('#worldWrap').style.display=sheeting?'none':'block';
+  $('#hint').style.display=sheeting?'none':'block';
   if(id==='stats')renderStats(); if(id==='board')renderBoard(); if(id==='profile')fillProfile();}
-$('#navStats').onclick=()=>show('stats');
-$('#navBoard').onclick=()=>show('board');
-$('#chip').onclick=()=>show('profile');
+$('#navStats').onclick=()=>show('stats'); $('#navBoard').onclick=()=>show('board'); $('#chip').onclick=()=>show('profile');
 $('#statsBack').onclick=$('#profBack').onclick=$('#boardBack').onclick=()=>show('main');
 
 // ===== profile =====
-const AVATARS=['🙂','😐','🫥','👽','🤖','🕳️','💀','🔥','⭐','🌀','👁️','🧊'];
-function renderChip(){const av=$('#chipAv'); if(profile.img){av.innerHTML=`<img src="${profile.img}" alt="">`;}else{av.textContent=profile.av||'🙂';}
-  $('#chipName').textContent=profile.name||'Guest';}
-function fillProfile(){
-  $('#pName').value=profile.name||'';
+const AVKEYS=Object.keys(avatarIcons);
+function renderChip(){const av=$('#chipAv'); if(profile.img){av.innerHTML=`<img src="${profile.img}" alt="">`;}else{av.innerHTML=avatarIcons[profile.av]||avatarIcons.orbit;} $('#chipName').textContent=profile.name||'Guest';}
+function fillProfile(){ $('#pName').value=profile.name||'';
   const pick=$('#avatarPick'); pick.innerHTML='';
-  AVATARS.forEach(a=>{const el=document.createElement('div');el.className='opt'+(a===profile.av&&!profile.img?' sel':'');el.textContent=a;
-    el.onclick=()=>{profile.av=a;profile.img='';fillProfile();};pick.appendChild(el);});
-}
-$('#pImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
-  if(f.size>1.5e6){toast('Image too big — pick one under ~1.5MB.');return;}
-  const rd=new FileReader();rd.onload=()=>{ // downscale to keep localStorage small
-    const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const S=128;c.width=S;c.height=S;
-      const g=c.getContext('2d');const s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);
-      profile.img=c.toDataURL('image/jpeg',0.8);profile.av='';fillProfile();toast('Image set (saved locally only).');};img.src=rd.result;};
-  rd.readAsDataURL(f);});
-$('#profSave').onclick=()=>{profile.name=$('#pName').value.trim().slice(0,24);
-  LS.setItem('nothing_name',profile.name);LS.setItem('nothing_av',profile.av||'');LS.setItem('nothing_img',profile.img||'');
-  renderChip();toast('Saved — on this device only.');show('main');};
-$('#profClear').onclick=()=>{profile={name:'',av:'🙂',img:''};['nothing_name','nothing_av','nothing_img'].forEach(k=>LS.removeItem(k));
-  renderChip();fillProfile();toast('Profile cleared.');};
+  AVKEYS.forEach(a=>{const el=document.createElement('div');el.className='opt'+(a===profile.av&&!profile.img?' sel':'');el.innerHTML=avatarIcons[a];
+    el.onclick=()=>{profile.av=a;profile.img='';fillProfile();};pick.appendChild(el);}); }
+$('#pImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return; if(f.size>1.5e6){toast('Image too big — under ~1.5MB please.');return;}
+  const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const S=128;c.width=S;c.height=S;
+    const g=c.getContext('2d');const s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);
+    profile.img=c.toDataURL('image/jpeg',0.8);profile.av='';fillProfile();toast('Image set (saved locally only).');};img.src=rd.result;};rd.readAsDataURL(f);});
+$('#profSave').onclick=()=>{profile.name=$('#pName').value.trim().slice(0,24);LS.setItem('nothing_name',profile.name);LS.setItem('nothing_av',profile.av||'');LS.setItem('nothing_img',profile.img||'');renderChip();toast('Saved — on this device only.');show('main');};
+$('#profClear').onclick=()=>{profile={name:'',av:'orbit',img:''};['nothing_name','nothing_av','nothing_img'].forEach(k=>LS.removeItem(k));renderChip();fillProfile();toast('Profile cleared.');};
 
-// ===== charts (hand-drawn SVG bars, no libs) =====
+// ===== charts =====
 function barChart(svg, values, labels, color){
-  const W=340,H=140,pad=18,n=values.length;
-  const max=Math.max(1,...values);
-  const bw=(W-pad*2)/n;
-  let s='';
-  for(let i=0;i<n;i++){
-    const h=(values[i]/max)*(H-pad*2);
-    const x=pad+i*bw+bw*0.15, y=H-pad-h, w=bw*0.7;
-    s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="2" fill="${color}" opacity="${values[i]?0.9:0.15}"/>`;
-  }
-  // sparse labels
-  for(let i=0;i<n;i+=Math.ceil(n/6)){
-    const x=pad+i*bw+bw*0.5;
-    s+=`<text x="${x.toFixed(1)}" y="${H-4}" fill="#4a4a52" font-size="8" text-anchor="middle">${labels[i]}</text>`;
-  }
+  const W=340,H=130,pad=16,n=values.length,max=Math.max(1,...values),bw=(W-pad*2)/n; let s='';
+  for(let i=0;i<n;i++){const h=(values[i]/max)*(H-pad*2),x=pad+i*bw+bw*0.15,y=H-pad-h,w=bw*0.7;
+    s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="2" fill="${color}" opacity="${values[i]?0.92:0.14}"/>`;}
+  for(let i=0;i<n;i+=Math.ceil(n/6)){const x=pad+i*bw+bw*0.5;s+=`<text x="${x.toFixed(1)}" y="${H-3}" fill="#464a58" font-size="8" text-anchor="middle">${labels[i]}</text>`;}
   svg.innerHTML=s;
 }
-function renderStats(){
-  mine=totalClicks(buckets);
-  $('#sTotal').textContent=mine.toLocaleString();
-  $('#sToday').textContent=clicksOnDay(buckets,new Date()).toLocaleString();
-  $('#sHour').textContent=clicksInHour(buckets,new Date()).toLocaleString();
-  const t=titleFor(mine);
-  $('#statsSub').textContent=t?`Title: ${t} · a record of time well spent.`:'A record of time well spent.';
-  const hours=byHourOfDay(buckets);
-  barChart($('#hourChart'),hours,[...Array(24)].map((_,h)=>h%6===0?h+'h':''),'#7cf3ff');
-  const pk=peakHour(buckets);
-  $('#peakNote').textContent=pk.count>0?`Your peak hour is ${String(pk.hour).padStart(2,'0')}:00–${String((pk.hour+1)%24).padStart(2,'0')}:00 (${pk.count.toLocaleString()} clicks).`:'No clicks yet — the button awaits.';
-  const days=byDay(buckets,new Date(),14);
-  barChart($('#dayChart'),days.map(d=>d.count),days.map(d=>d.day.slice(5)),'#c9a2ff');
+function renderStats(){ mine=sumBuckets(buckets);
+  $('#sTotal').textContent=mine.toLocaleString(); $('#sToday').textContent=clicksOnDay(buckets,new Date()).toLocaleString(); $('#sHour').textContent=clicksInHour(buckets,new Date()).toLocaleString();
+  const t=titleFor(mine); $('#statsSub').textContent=t?`Title: ${t} · a record of time well spent.`:'A record of time well spent.';
+  barChart($('#hourChart'),byHourOfDay(buckets),[...Array(24)].map((_,h)=>h%6===0?h+'h':''),'#5fd0ff');
+  const pk=peakHour(buckets); $('#peakNote').textContent=pk.count>0?`Peak hour: ${String(pk.hour).padStart(2,'0')}:00–${String((pk.hour+1)%24).padStart(2,'0')}:00 (${pk.count.toLocaleString()} clicks).`:'No clicks yet — the sphere awaits.';
+  const days=byDay(buckets,new Date(),14); barChart($('#dayChart'),days.map(d=>d.count),days.map(d=>d.day.slice(5)),'#b79cff');
 }
 $('#statsShare').onclick=()=>doShare();
 
-// ===== leaderboard (honest local ranks) =====
-function renderBoard(){
-  mine=totalClicks(buckets);
-  $('#bYou').textContent=mine.toLocaleString();
-  const w=(worldTotal||0)+pendingWorld;
-  $('#bWorld').textContent=w?w.toLocaleString():'…';
+// ===== ranks =====
+function renderBoard(){ mine=sumBuckets(buckets); $('#bYou').textContent=mine.toLocaleString();
+  const w=(worldTotal||0)+pendingWorld; $('#bWorld').textContent=w?w.toLocaleString():'…';
   $('#bShare').textContent=w?((mine/w*100).toFixed(mine/w<0.01?3:1)+'%'):'—';
-  $('#bests').innerHTML=`🏆 Best day: <b style="color:#f2f2f2">${bestDay.toLocaleString()}</b> clicks<br>`+
-    `⚡ Fastest: <b style="color:#f2f2f2">${bestCps}</b> clicks/sec<br>`+
-    `🎖️ Title: <b style="color:#f2f2f2">${titleFor(mine)||'—'}</b>`;
+  $('#bests').innerHTML=`Best day: <b style="color:#f4f6fb">${bestDay.toLocaleString()}</b> clicks<br>Fastest: <b style="color:#f4f6fb">${bestCps}</b> clicks/sec<br>Title: <b style="color:#f4f6fb">${titleFor(mine)||'—'}</b>`;
 }
 
 // ===== share =====
-async function doShare(){
-  const url='https://ol-projects.github.io/nothing/';
-  const who=profile.name?`${profile.name} `:'I ';
+async function doShare(){ const url='https://ol-projects.github.io/nothing/'; const who=profile.name?`${profile.name} `:'I ';
   const text=`${who}clicked a button that does nothing ${mine.toLocaleString()} times. The world's at ${((worldTotal||0)+pendingWorld).toLocaleString()}. Beat me: ${url}`;
   try{ if(navigator.share){await navigator.share({title:'Nothing.',text,url});return;} }catch(e){}
-  try{ await navigator.clipboard.writeText(text); toast('Copied. Go inflict it on a friend.'); }catch(e){ toast(text); }
-}
+  try{ await navigator.clipboard.writeText(text); toast('Copied. Go inflict it on a friend.'); }catch(e){ toast(text); } }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400);}
 
 renderChip();
