@@ -4,306 +4,402 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
 <title>Nothing.</title>
-<meta name="description" content="A button that does nothing. Click it as fast as you can. The whole world is doing the same — and the counter is real.">
+<meta name="description" content="A button that does nothing. Click it as fast as you can. See your click stats over time. The whole world's count is real and live.">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://ol-projects.github.io/nothing/">
 <meta property="og:title" content="Nothing.">
-<meta property="og:description" content="A button that does nothing. Click it anyway. The world's count is real.">
+<meta property="og:description" content="A button that does nothing. Click it anyway. Your stats + the world's count, both real.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ol-projects.github.io/nothing/">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root{
     --bg:#050505; --ink:#f2f2f2; --dim:#7a7a7a; --dimmer:#3a3a3a;
-    --glow:#7cf3ff; --accent:#c9a2ff; --line:#161616;
+    --glow:#7cf3ff; --accent:#c9a2ff; --line:#161616; --panel:#0d0d12; --panelln:#1e1e28;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none}
   html,body{height:100%; margin:0; overscroll-behavior:none; touch-action:manipulation}
   body{
     background:#050505; color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    min-height:100dvh; overflow:hidden; position:relative; text-align:center;
-    padding-bottom:72px;
+    min-height:100dvh; overflow-x:hidden; position:relative;
   }
-  /* background is a cheap static radial — no per-frame canvas work competing with clicks */
   body::before{content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
     background:radial-gradient(120% 90% at 50% 8%, #0e0e16 0%, #060608 55%, #000 100%);}
 
-  .stage{position:relative; z-index:2; width:100%; max-width:560px; padding:20px;
-    display:flex; flex-direction:column; align-items:center;}
+  /* ---- screens ---- */
+  .screen{position:relative; z-index:2; min-height:100dvh; display:none; flex-direction:column; align-items:center}
+  .screen.active{display:flex}
+  #main{justify-content:center; text-align:center; padding:20px 20px 92px}
 
-  /* counters */
-  .counts{display:flex; flex-direction:column; gap:2px; margin-bottom:26px; min-height:96px; justify-content:flex-end}
+  h1{font-weight:200; letter-spacing:.2em; font-size:.95rem; color:var(--dim); margin:0}
+  .sub{color:var(--dimmer); font-size:.68rem; letter-spacing:.3em; text-transform:uppercase; margin:4px 0 26px}
+
+  .counts{display:flex; flex-direction:column; gap:2px; margin-bottom:24px; min-height:92px; justify-content:flex-end}
   .you{font-size:clamp(3rem,17vw,6rem); font-weight:700; line-height:.95; letter-spacing:-.02em;
-    font-variant-numeric:tabular-nums; color:var(--ink);
-    /* GPU-friendly: transform only, will-change hint */
-    will-change:transform; transform:translateZ(0);}
+    font-variant-numeric:tabular-nums; will-change:transform; transform:translateZ(0)}
   .youlbl{font-size:.7rem; letter-spacing:.34em; text-transform:uppercase; color:var(--dimmer); margin-top:6px}
 
-  /* the button */
-  .btnwrap{position:relative; width:220px; height:220px; margin:6px auto 26px}
-  #btn{
-    position:absolute; inset:0; width:100%; height:100%; border-radius:50%; cursor:pointer;
-    background:radial-gradient(circle at 50% 36%, #1c1c26, #0a0a0d 72%);
-    border:1px solid #24252e; color:var(--ink);
+  .btnwrap{position:relative; width:216px; height:216px; margin:4px auto 22px}
+  #btn{position:absolute; inset:0; width:100%; height:100%; border-radius:50%; cursor:pointer;
+    background:radial-gradient(circle at 50% 36%, #1c1c26, #0a0a0d 72%); border:1px solid #24252e; color:var(--ink);
     box-shadow:0 0 0 1px #000, 0 22px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06);
-    /* the ONLY thing that animates on click — a transform, compositor-only, no layout/paint */
-    will-change:transform; transform:translateZ(0);
-    transition:box-shadow .3s ease;
-    display:flex; align-items:center; justify-content:center; outline:none;
-    -webkit-touch-callout:none;
-  }
+    will-change:transform; transform:translateZ(0); transition:box-shadow .3s ease;
+    display:flex; align-items:center; justify-content:center; outline:none; -webkit-touch-callout:none}
   #btn.lit{box-shadow:0 0 0 1px #000, 0 0 60px rgba(124,243,255,.18), 0 22px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07)}
   #btn .q{font-size:3rem; font-weight:200; color:var(--glow); opacity:.85; text-shadow:0 0 26px rgba(124,243,255,.4); pointer-events:none}
   .btn-pressed{transform:scale(.93) translateZ(0) !important}
-
-  /* click ripples live in their own layer, pooled, compositor-animated */
   #fx{position:absolute; inset:-40px; pointer-events:none; z-index:1}
-  .ripple{position:absolute; left:50%; top:50%; width:220px; height:220px; margin:-110px 0 0 -110px;
+  .ripple{position:absolute; left:50%; top:50%; width:216px; height:216px; margin:-108px 0 0 -108px;
     border-radius:50%; border:2px solid var(--glow); opacity:0; will-change:transform,opacity}
-  .spark{position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%;
-    background:var(--glow); opacity:0; will-change:transform,opacity}
 
-  h1{font-weight:200; letter-spacing:.2em; font-size:.95rem; color:var(--dim); margin:0}
-  .sub{color:var(--dimmer); font-size:.68rem; letter-spacing:.3em; text-transform:uppercase; margin:4px 0 30px}
-
-  .world{color:var(--dim); font-size:.9rem; letter-spacing:.02em; margin-top:8px; min-height:1.3em}
-  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:600}
-  .world .live{display:inline-block; width:7px; height:7px; border-radius:50%; background:#37d67a; margin-right:7px;
-    box-shadow:0 0 8px #37d67a; vertical-align:middle}
-  .rate{color:var(--accent); font-size:.78rem; margin-top:6px; min-height:1.1em; opacity:.85; font-variant-numeric:tabular-nums}
+  .rate{color:var(--accent); font-size:.78rem; margin-top:2px; min-height:1.1em; opacity:.85; font-variant-numeric:tabular-nums}
   .cps-hi{color:var(--glow)}
 
-  .row{display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:26px}
+  /* live world total near lower part of main page */
+  .world{position:fixed; left:0; right:0; bottom:48px; z-index:3; color:var(--dim); font-size:.92rem; letter-spacing:.02em; text-align:center}
+  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:700}
+  .world .live{display:inline-block; width:7px; height:7px; border-radius:50%; background:#37d67a; margin-right:7px;
+    box-shadow:0 0 8px #37d67a; vertical-align:middle; animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .worldlbl{font-size:.64rem; letter-spacing:.28em; text-transform:uppercase; color:var(--dimmer); margin-top:3px}
+
+  /* top bar (profile chip + nav) */
+  .topbar{position:fixed; top:0; left:0; right:0; z-index:4; display:flex; justify-content:space-between; align-items:center;
+    padding:12px 14px; pointer-events:none}
+  .topbar button{pointer-events:auto}
+  .chip{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--panelln);
+    border-radius:999px; padding:5px 12px 5px 5px; cursor:pointer; color:var(--ink); font-size:.82rem}
+  .avatar{width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:.95rem; background:#1a1a22; overflow:hidden; flex:none}
+  .avatar img{width:100%; height:100%; object-fit:cover}
+  .navbtn{background:var(--panel); border:1px solid var(--panelln); border-radius:999px; color:var(--dim);
+    padding:6px 13px; cursor:pointer; font-size:.8rem}
+  .navbtn:hover{color:var(--ink)}
+
+  /* stats/profile/leaderboard screens */
+  .sheet{width:100%; max-width:520px; padding:64px 18px 96px}
+  .sheet h2{font-weight:300; letter-spacing:.05em; font-size:1.25rem; margin:0 0 4px}
+  .sheet .muted{color:var(--dim); font-size:.85rem; margin-bottom:20px}
+  .card{background:var(--panel); border:1px solid var(--panelln); border-radius:14px; padding:16px; margin:12px 0}
+  .statgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .stat{background:var(--panel); border:1px solid var(--panelln); border-radius:12px; padding:12px 8px; text-align:center}
+  .stat .v{font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
+  .stat .k{font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dimmer); margin-top:3px}
+  .charttitle{font-size:.78rem; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:6px 0 12px}
+  svg.chart{width:100%; display:block}
+  .field{margin:14px 0}
+  .field label{display:block; font-size:.78rem; color:var(--dim); margin-bottom:6px; letter-spacing:.04em}
+  .field input[type=text]{width:100%; background:#111; border:1px solid var(--panelln); border-radius:10px;
+    color:var(--ink); padding:11px 12px; font-size:1rem; -webkit-user-select:text; user-select:text}
+  .avatarpick{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px}
+  .avatarpick .opt{width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:1.2rem; background:#14141c; border:1px solid var(--panelln); cursor:pointer}
+  .avatarpick .opt.sel{border-color:var(--glow); box-shadow:0 0 0 1px var(--glow)}
+  .note{color:var(--dimmer); font-size:.76rem; margin-top:8px; line-height:1.5}
+  .row{display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:20px}
   button.act{background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:999px;
-    padding:9px 16px; font-size:.78rem; letter-spacing:.03em; cursor:pointer; transition:all .2s}
+    padding:9px 16px; font-size:.8rem; cursor:pointer; transition:all .2s}
   button.act:hover{color:var(--ink); border-color:#2a2a2a}
   button.act.primary{color:var(--glow); border-color:rgba(124,243,255,.22)}
+  .lbnote{background:rgba(201,162,255,.06); border:1px solid rgba(201,162,255,.2); border-radius:12px;
+    padding:14px; color:var(--accent); font-size:.84rem; line-height:1.55}
 
-  .foot{position:fixed; bottom:12px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.66rem; letter-spacing:.05em}
+  .foot{position:fixed; bottom:12px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.66rem; text-align:center}
+  body.sheeting .foot{display:none}
   .foot a{color:var(--dimmer); text-decoration:none; border-bottom:1px solid #1a1a1a}
-  .toast{position:fixed; bottom:52px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
+  .toast{position:fixed; bottom:64px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
     background:#111; border:1px solid #262626; color:var(--ink); padding:9px 15px; border-radius:10px;
-    font-size:.8rem; opacity:0; transition:all .3s; max-width:90vw}
+    font-size:.8rem; opacity:0; transition:all .3s; max-width:90vw; text-align:center}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
   .hidden{display:none !important}
-  .title-note{color:var(--dimmer); font-size:.66rem; margin-top:2px; min-height:1em}
 </style>
 </head>
 <body>
-<div class="stage">
+
+<div class="topbar">
+  <button class="chip" id="chip"><span class="avatar" id="chipAv">🙂</span><span id="chipName">Guest</span></button>
+  <div style="display:flex; gap:8px">
+    <button class="navbtn" id="navStats">Stats</button>
+    <button class="navbtn" id="navBoard">Ranks</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<section class="screen active" id="main">
   <h1>NOTHING</h1>
   <div class="sub">click it. it does nothing.</div>
-
-  <div class="counts">
-    <div class="you" id="youN">0</div>
-    <div class="youlbl">your clicks</div>
-  </div>
-
-  <div class="btnwrap">
-    <div id="fx"></div>
-    <button id="btn" aria-label="A button that does nothing"><span class="q">?</span></button>
-  </div>
-
+  <div class="counts"><div class="you" id="youN">0</div><div class="youlbl">your clicks</div></div>
+  <div class="btnwrap"><div id="fx"></div><button id="btn" aria-label="A button that does nothing"><span class="q">?</span></button></div>
   <div class="rate" id="rate"></div>
-  <div class="world" id="world"><span class="live"></span>the world has clicked nothing <span class="n" id="worldN">…</span> times</div>
-
-  <div class="row">
-    <button class="act primary" id="share">Share your nothing</button>
-    <button class="act" id="why">Why?</button>
-    <button class="act" id="reset">Reset me</button>
+  <div class="world">
+    <div><span class="live"></span>the world has clicked nothing <span class="n" id="worldN">…</span> times</div>
+    <div class="worldlbl">live · everyone · combined</div>
   </div>
-  <div class="title-note" id="titleNote"></div>
-</div>
+</section>
+
+<!-- STATS -->
+<section class="screen" id="stats">
+  <div class="sheet">
+    <h2>Your nothing</h2>
+    <div class="muted" id="statsSub">A record of time well spent.</div>
+    <div class="statgrid">
+      <div class="stat"><div class="v" id="sTotal">0</div><div class="k">all time</div></div>
+      <div class="stat"><div class="v" id="sToday">0</div><div class="k">today</div></div>
+      <div class="stat"><div class="v" id="sHour">0</div><div class="k">this hour</div></div>
+    </div>
+    <div class="card">
+      <div class="charttitle">Clicks by hour of day</div>
+      <svg class="chart" id="hourChart" viewBox="0 0 340 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="note" id="peakNote"></div>
+    </div>
+    <div class="card">
+      <div class="charttitle">Clicks by day (last 14)</div>
+      <svg class="chart" id="dayChart" viewBox="0 0 340 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+    <div class="row">
+      <button class="act primary" id="statsBack">← Back to the button</button>
+      <button class="act" id="statsShare">Share</button>
+    </div>
+  </div>
+</section>
+
+<!-- PROFILE -->
+<section class="screen" id="profile">
+  <div class="sheet">
+    <h2>Your profile</h2>
+    <div class="muted">Optional. Local to this device. Nothing is required, nothing is sent.</div>
+    <div class="field">
+      <label>Nickname (optional)</label>
+      <input type="text" id="pName" maxlength="24" placeholder="e.g. VoidSurfer" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Avatar (optional)</label>
+      <div class="avatarpick" id="avatarPick"></div>
+      <div style="margin-top:10px">
+        <label class="act" style="display:inline-block; cursor:pointer">
+          Upload image <input type="file" id="pImg" accept="image/*" style="display:none">
+        </label>
+      </div>
+    </div>
+    <div class="note">No email, no phone, no account — ever. Your name and picture live only in this browser's storage and never leave your device. You can clear them anytime.</div>
+    <div class="row">
+      <button class="act primary" id="profSave">Save</button>
+      <button class="act" id="profClear">Clear profile</button>
+      <button class="act" id="profBack">← Back</button>
+    </div>
+  </div>
+</section>
+
+<!-- LEADERBOARD -->
+<section class="screen" id="board">
+  <div class="sheet">
+    <h2>Ranks</h2>
+    <div class="muted">Where you stand.</div>
+    <div class="statgrid">
+      <div class="stat"><div class="v" id="bYou">0</div><div class="k">your clicks</div></div>
+      <div class="stat"><div class="v" id="bWorld">…</div><div class="k">world clicks</div></div>
+      <div class="stat"><div class="v" id="bShare">0%</div><div class="k">your share</div></div>
+    </div>
+    <div class="card">
+      <div class="charttitle">Your personal bests</div>
+      <div id="bests" style="color:var(--dim); font-size:.9rem; line-height:1.8"></div>
+    </div>
+    <div class="lbnote" id="globalLbNote">
+      <b>Planet-wide leaderboard of every human:</b> coming, honestly. Building a real global
+      leaderboard of named players needs a tiny server to hold everyone's scores safely
+      (a purely free, no-server version would let anyone forge entries). That one piece is
+      staged for the owner to switch on. Until then, your ranks above are 100% real and your
+      profile is truly private.
+    </div>
+    <div class="row"><button class="act primary" id="boardBack">← Back</button></div>
+  </div>
+</section>
 
 <div class="toast" id="toast"></div>
-<div class="foot">
-  <span>Nothing™ · free · no ads · nothing personal is collected</span>
-  · <a href="https://github.com/OL-Projects/nothing" rel="noopener">source</a>
-</div>
+<div class="foot"><span>Nothing™ · free · no ads · nothing personal collected</span> · <a href="https://github.com/OL-Projects/nothing" rel="noopener">source</a></div>
 
 <script type="module">
 const $=(s)=>document.querySelector(s);
 const COUNTER='https://abacus.jasoncameron.dev';
 const NS='nothing-prod-ol', KEY='worldclicks';
-// NOTE: this admin token only permits incrementing a public "clicks" integer.
-// It carries no access to any user data (there is none). Exposure is acceptable
-// for a $0 no-backend design; documented in the repo. See README "Honesty".
-const TOKEN='7377bc51-13d7-4867-8038-da75a31de509';
+const TOKEN='7377bc51-13d7-4867-8038-da75a31de509'; // increments a public clicks integer only; no user data exists
 
-// ================= state =================
+// ===== inlined tested logic (mirrors src/logic.js, covered by node --test) =====
+function titleFor(n){return n>=5000?'Legend of the Void':n>=1000?'Nothing Incarnate':n>=500?'Devout Clicker':n>=200?'Committed':n>=50?'Repeat Offender':n>=10?'Curious':n>=1?'Initiate':'';}
+function bucketKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'),h=String(d.getHours()).padStart(2,'0');return `${y}-${m}-${day}|${h}`;}
+function dayKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`;}
+function totalClicks(b){let t=0;for(const k in b)t+=b[k];return t;}
+function clicksOnDay(b,d){const p=dayKey(d)+'|';let t=0;for(const k in b){if(k.startsWith(p))t+=b[k];}return t;}
+function clicksInHour(b,d){return b[bucketKey(d)]||0;}
+function byHourOfDay(b){const o=new Array(24).fill(0);for(const k in b){const hh=Number(k.split('|')[1]);if(hh>=0&&hh<24)o[hh]+=b[k];}return o;}
+function byDay(b,today,days){const o=[];for(let i=days-1;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);o.push({day:dayKey(d),count:clicksOnDay(b,d)});}return o;}
+function peakHour(b){const a=byHourOfDay(b);let best=0;for(let h=1;h<24;h++){if(a[h]>a[best])best=h;}return{hour:best,count:a[best]};}
+
+// ===== state =====
 const LS=window.localStorage;
-let mine=Number(LS.getItem('nothing_clicks')||0);
-let pendingWorld=0;          // clicks not yet synced to the global counter
-let worldTotal=null;         // last known world total (real)
-let lastSyncAt=0;
+let buckets={};
+try{ buckets=JSON.parse(LS.getItem('nothing_buckets')||'{}'); }catch(e){ buckets={}; }
+let mine=totalClicks(buckets);
+// migrate old flat counter if present and buckets empty
+if(mine===0){ const old=Number(LS.getItem('nothing_clicks')||0); if(old>0){ buckets[bucketKey(new Date())]=old; mine=old; } }
+let pendingWorld=0, worldTotal=null;
+let profile={ name:LS.getItem('nothing_name')||'', av:LS.getItem('nothing_av')||'🙂', img:LS.getItem('nothing_img')||'' };
+let bestDay=Number(LS.getItem('nothing_bestday')||0);
+let bestCps=Number(LS.getItem('nothing_bestcps')||0);
 
-// ================= high-perf click loop =================
-const btn=$('#btn');
-const youEl=$('#youN');
-const fx=$('#fx');
-
-// Render pump: we do NOT touch the DOM inside the click handler beyond flagging.
-// A single rAF loop paints the "your clicks" number and animates ripples at the
-// display's native refresh (120Hz on ProMotion). Click handler = pure counter bump.
-let dirty=true;
-let displayMine=mine;
-youEl.textContent=mine.toLocaleString();
-
-// ripple pool (avoid alloc/GC on rapid clicks)
-const POOL=14;
-const ripples=[];
-for(let i=0;i<POOL;i++){
-  const r=document.createElement('div'); r.className='ripple'; fx.appendChild(r); ripples.push({el:r,free:true});
-}
+// ===== high-perf click loop =====
+const btn=$('#btn'), youEl=$('#youN'), fx=$('#fx');
+let dirty=true, displayMine=mine; youEl.textContent=mine.toLocaleString();
+const POOL=14, ripples=[];
+for(let i=0;i<POOL;i++){const r=document.createElement('div');r.className='ripple';fx.appendChild(r);ripples.push(r);}
 let rp=0;
-function fireRipple(){
-  const slot=ripples[rp]; rp=(rp+1)%POOL;
-  const el=slot.el;
-  el.getAnimations?.().forEach(a=>a.cancel());
-  el.animate(
-    [{transform:'scale(.55) translateZ(0)',opacity:.55},{transform:'scale(1.15) translateZ(0)',opacity:0}],
-    {duration:520,easing:'cubic-bezier(.2,.7,.3,1)'}
-  );
-}
-
-// click-rate meter (clicks per second, smoothed) — pure math, painted in rAF
-let clickTimes=[];
-function pushClickTime(t){ clickTimes.push(t); if(clickTimes.length>40) clickTimes.shift(); }
-
-// haptic (mobile) — cheap, throttled
-let lastHaptic=0;
-function haptic(t){ if(navigator.vibrate && t-lastHaptic>28){ navigator.vibrate(4); lastHaptic=t; } }
-
-function onPress(e){
-  // keep this handler as tiny as possible — it runs at click frequency
-  mine++;
-  pendingWorld++;
-  const t=performance.now();
-  pushClickTime(t);
-  haptic(t);
-  dirty=true;
-  fireRipple();
-  // visual "punch" without layout: toggle a transform class, cleared next frame
-  btn.classList.add('btn-pressed');
-  btn.classList.add('lit');
-  pressClearAt=t+70;
-}
+function fireRipple(){const el=ripples[rp];rp=(rp+1)%POOL;el.getAnimations?.().forEach(a=>a.cancel());
+  el.animate([{transform:'scale(.55) translateZ(0)',opacity:.55},{transform:'scale(1.15) translateZ(0)',opacity:0}],{duration:520,easing:'cubic-bezier(.2,.7,.3,1)'});}
+let clickTimes=[]; function pushCT(t){clickTimes.push(t);if(clickTimes.length>60)clickTimes.shift();}
+let lastHaptic=0; function haptic(t){if(navigator.vibrate&&t-lastHaptic>28){navigator.vibrate(4);lastHaptic=t;}}
+let curBucketKey=bucketKey(new Date()), curBucketTs=Date.now();
 let pressClearAt=0;
-
-// Pointer events cover mouse + touch + pen with one fast path.
-// pointerdown (not click) = lowest latency, fires on contact.
-btn.addEventListener('pointerdown', onPress, {passive:true});
-// prevent the 300ms ghost-click / double counting
-btn.addEventListener('click', e=>e.preventDefault());
-// keyboard: space/enter
-btn.addEventListener('keydown', e=>{ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); onPress(e);} });
-
-// ================= rAF render pump =================
-const rateEl=$('#rate');
-function fmtRate(){
-  const now=performance.now();
-  // count clicks in the last 1000ms
-  const recent=clickTimes.filter(t=>now-t<1000).length;
-  return recent;
+function onPress(){
+  mine++; pendingWorld++;
+  // bucket by hour (recompute key only ~every few sec to stay cheap)
+  const now=Date.now();
+  if(now-curBucketTs>3000){ curBucketKey=bucketKey(new Date()); curBucketTs=now; }
+  buckets[curBucketKey]=(buckets[curBucketKey]||0)+1;
+  const t=performance.now(); pushCT(t); haptic(t); dirty=true; fireRipple();
+  btn.classList.add('btn-pressed'); btn.classList.add('lit'); pressClearAt=t+70;
 }
-let lastRateShown=-1;
+btn.addEventListener('pointerdown', onPress, {passive:true});
+btn.addEventListener('click', e=>e.preventDefault());
+btn.addEventListener('keydown', e=>{ if(e.code==='Space'||e.code==='Enter'){e.preventDefault();onPress();}});
+
+const rateEl=$('#rate');
+function cpsNow(){const now=performance.now();return clickTimes.filter(t=>now-t<1000).length;}
+let lastRate=-1;
 function frame(now){
   if(dirty){
-    // animate the number toward target quickly but smoothly (ease) for a "juicy" feel
-    if(displayMine!==mine){
-      const diff=mine-displayMine;
-      // snap if close, else ease — keeps rapid clicking readable AND satisfying
-      displayMine = Math.abs(diff)<=2 ? mine : displayMine + Math.ceil(diff*0.5);
+    if(displayMine!==mine){const diff=mine-displayMine;displayMine=Math.abs(diff)<=2?mine:displayMine+Math.ceil(diff*0.5);
       youEl.textContent=displayMine.toLocaleString();
-      // scale punch on the number, compositor-only
       youEl.animate?.([{transform:'scale(1.14) translateZ(0)'},{transform:'scale(1) translateZ(0)'}],{duration:120,easing:'ease-out'});
-    } else {
-      dirty=false;
-    }
+    } else dirty=false;
   }
-  if(pressClearAt && now>pressClearAt){ btn.classList.remove('btn-pressed'); btn.classList.remove('lit'); pressClearAt=0; }
-
-  const cps=fmtRate();
-  if(cps!==lastRateShown){
-    lastRateShown=cps;
-    rateEl.innerHTML = cps>=1 ? `${cps} click${cps>1?'s':''}/sec ${cps>=8?'<span class="cps-hi">🔥 unstoppable</span>':cps>=4?'— nice':''}` : '';
-  }
+  if(pressClearAt&&now>pressClearAt){btn.classList.remove('btn-pressed');btn.classList.remove('lit');pressClearAt=0;}
+  const c=cpsNow(); if(c!==lastRate){lastRate=c; if(c>bestCps){bestCps=c;LS.setItem('nothing_bestcps',String(c));}
+    rateEl.innerHTML=c>=1?`${c} click${c>1?'s':''}/sec ${c>=8?'<span class="cps-hi">🔥 unstoppable</span>':c>=4?'— nice':''}`:'';}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// ================= world counter (batched, off the click path) =================
+// ===== world counter (batched, off click path) =====
 const worldEl=$('#worldN');
-function renderWorld(){
-  const shown=(worldTotal||0)+pendingWorld; // optimistic: show pending immediately
-  worldEl.textContent=shown.toLocaleString();
-}
-async function fetchWorld(){
-  try{
-    const r=await fetch(`${COUNTER}/get/${NS}/${KEY}`,{cache:'no-store'});
-    const d=await r.json();
-    if(typeof d.value==='number'){ worldTotal=d.value; renderWorld(); }
-  }catch(e){}
-}
+function renderWorld(){worldEl.textContent=((worldTotal||0)+pendingWorld).toLocaleString();}
+async function fetchWorld(){try{const r=await fetch(`${COUNTER}/get/${NS}/${KEY}`,{cache:'no-store'});const d=await r.json();if(typeof d.value==='number'){worldTotal=d.value;renderWorld();}}catch(e){}}
 async function syncWorld(){
-  if(pendingWorld<=0) return;
-  const batch=pendingWorld; pendingWorld=0;
-  LS.setItem('nothing_clicks',String(mine));
-  try{
-    const r=await fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{
-      method:'POST', headers:{'Authorization':`Bearer ${TOKEN}`}
-    });
-    const d=await r.json();
-    if(typeof d.value==='number') worldTotal=d.value;
-    renderWorld();
-  }catch(e){
-    pendingWorld+=batch; // failed — put them back, retry next tick
+  if(pendingWorld<=0){ persist(); return; }
+  const batch=pendingWorld; pendingWorld=0; persist();
+  try{const r=await fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`}});
+    const d=await r.json(); if(typeof d.value==='number')worldTotal=d.value; renderWorld();
+  }catch(e){ pendingWorld+=batch; }
+}
+function persist(){ LS.setItem('nothing_buckets',JSON.stringify(buckets));
+  const td=clicksOnDay(buckets,new Date()); if(td>bestDay){bestDay=td;LS.setItem('nothing_bestday',String(bestDay));}
+}
+fetchWorld(); setInterval(syncWorld,2500); setInterval(fetchWorld,8000);
+addEventListener('visibilitychange',()=>{ if(document.hidden){ persist(); if(pendingWorld>0){const b=pendingWorld;pendingWorld=0;
+  fetch(`${COUNTER}/update/${NS}/${KEY}?value=${b}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=b;});}}});
+
+// ===== navigation =====
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$('#'+id).classList.add('active');
+  document.body.classList.toggle('sheeting', id!=='main');
+  if(id==='stats')renderStats(); if(id==='board')renderBoard(); if(id==='profile')fillProfile();}
+$('#navStats').onclick=()=>show('stats');
+$('#navBoard').onclick=()=>show('board');
+$('#chip').onclick=()=>show('profile');
+$('#statsBack').onclick=$('#profBack').onclick=$('#boardBack').onclick=()=>show('main');
+
+// ===== profile =====
+const AVATARS=['🙂','😐','🫥','👽','🤖','🕳️','💀','🔥','⭐','🌀','👁️','🧊'];
+function renderChip(){const av=$('#chipAv'); if(profile.img){av.innerHTML=`<img src="${profile.img}" alt="">`;}else{av.textContent=profile.av||'🙂';}
+  $('#chipName').textContent=profile.name||'Guest';}
+function fillProfile(){
+  $('#pName').value=profile.name||'';
+  const pick=$('#avatarPick'); pick.innerHTML='';
+  AVATARS.forEach(a=>{const el=document.createElement('div');el.className='opt'+(a===profile.av&&!profile.img?' sel':'');el.textContent=a;
+    el.onclick=()=>{profile.av=a;profile.img='';fillProfile();};pick.appendChild(el);});
+}
+$('#pImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+  if(f.size>1.5e6){toast('Image too big — pick one under ~1.5MB.');return;}
+  const rd=new FileReader();rd.onload=()=>{ // downscale to keep localStorage small
+    const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const S=128;c.width=S;c.height=S;
+      const g=c.getContext('2d');const s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);
+      profile.img=c.toDataURL('image/jpeg',0.8);profile.av='';fillProfile();toast('Image set (saved locally only).');};img.src=rd.result;};
+  rd.readAsDataURL(f);});
+$('#profSave').onclick=()=>{profile.name=$('#pName').value.trim().slice(0,24);
+  LS.setItem('nothing_name',profile.name);LS.setItem('nothing_av',profile.av||'');LS.setItem('nothing_img',profile.img||'');
+  renderChip();toast('Saved — on this device only.');show('main');};
+$('#profClear').onclick=()=>{profile={name:'',av:'🙂',img:''};['nothing_name','nothing_av','nothing_img'].forEach(k=>LS.removeItem(k));
+  renderChip();fillProfile();toast('Profile cleared.');};
+
+// ===== charts (hand-drawn SVG bars, no libs) =====
+function barChart(svg, values, labels, color){
+  const W=340,H=140,pad=18,n=values.length;
+  const max=Math.max(1,...values);
+  const bw=(W-pad*2)/n;
+  let s='';
+  for(let i=0;i<n;i++){
+    const h=(values[i]/max)*(H-pad*2);
+    const x=pad+i*bw+bw*0.15, y=H-pad-h, w=bw*0.7;
+    s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="2" fill="${color}" opacity="${values[i]?0.9:0.15}"/>`;
   }
+  // sparse labels
+  for(let i=0;i<n;i+=Math.ceil(n/6)){
+    const x=pad+i*bw+bw*0.5;
+    s+=`<text x="${x.toFixed(1)}" y="${H-4}" fill="#4a4a52" font-size="8" text-anchor="middle">${labels[i]}</text>`;
+  }
+  svg.innerHTML=s;
 }
-// initial world value, then poll gently + sync pending on an interval (never on click)
-fetchWorld();
-setInterval(syncWorld, 2500);      // push our batched clicks
-setInterval(fetchWorld, 8000);     // pull others' clicks
-// flush on tab hide / unload so counts aren't lost
-addEventListener('visibilitychange', ()=>{ if(document.hidden){ LS.setItem('nothing_clicks',String(mine)); navigator.sendBeacon && pendingWorld>0 && flushBeacon(); } });
-function flushBeacon(){
-  const batch=pendingWorld; pendingWorld=0;
-  // sendBeacon can't set Authorization header; fall back to keepalive fetch
-  fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=batch;});
+function renderStats(){
+  mine=totalClicks(buckets);
+  $('#sTotal').textContent=mine.toLocaleString();
+  $('#sToday').textContent=clicksOnDay(buckets,new Date()).toLocaleString();
+  $('#sHour').textContent=clicksInHour(buckets,new Date()).toLocaleString();
+  const t=titleFor(mine);
+  $('#statsSub').textContent=t?`Title: ${t} · a record of time well spent.`:'A record of time well spent.';
+  const hours=byHourOfDay(buckets);
+  barChart($('#hourChart'),hours,[...Array(24)].map((_,h)=>h%6===0?h+'h':''),'#7cf3ff');
+  const pk=peakHour(buckets);
+  $('#peakNote').textContent=pk.count>0?`Your peak hour is ${String(pk.hour).padStart(2,'0')}:00–${String((pk.hour+1)%24).padStart(2,'0')}:00 (${pk.count.toLocaleString()} clicks).`:'No clicks yet — the button awaits.';
+  const days=byDay(buckets,new Date(),14);
+  barChart($('#dayChart'),days.map(d=>d.count),days.map(d=>d.day.slice(5)),'#c9a2ff');
+}
+$('#statsShare').onclick=()=>doShare();
+
+// ===== leaderboard (honest local ranks) =====
+function renderBoard(){
+  mine=totalClicks(buckets);
+  $('#bYou').textContent=mine.toLocaleString();
+  const w=(worldTotal||0)+pendingWorld;
+  $('#bWorld').textContent=w?w.toLocaleString():'…';
+  $('#bShare').textContent=w?((mine/w*100).toFixed(mine/w<0.01?3:1)+'%'):'—';
+  $('#bests').innerHTML=`🏆 Best day: <b style="color:#f2f2f2">${bestDay.toLocaleString()}</b> clicks<br>`+
+    `⚡ Fastest: <b style="color:#f2f2f2">${bestCps}</b> clicks/sec<br>`+
+    `🎖️ Title: <b style="color:#f2f2f2">${titleFor(mine)||'—'}</b>`;
 }
 
-// ================= titles (local, no PII) =================
-const titleNote=$('#titleNote');
-function titleFor(n){
-  return n>=5000?'Legend of the Void':n>=1000?'Nothing Incarnate':n>=500?'Devout Clicker':
-         n>=200?'Committed':n>=50?'Repeat Offender':n>=10?'Curious':n>=1?'Initiate':'';
-}
-function refreshTitle(){ const t=titleFor(mine); titleNote.textContent = t?`your title: ${t}`:''; }
-setInterval(()=>{ refreshTitle(); LS.setItem('nothing_clicks',String(mine)); }, 1000);
-refreshTitle();
-
-// ================= actions =================
-$('#why').addEventListener('click',()=>{
-  toast('There is no why. That is the whole point. No ads, no tracking, no cost — just you and a button. Enjoy the nothing.');
-});
-$('#reset').addEventListener('click',()=>{
-  mine=0; displayMine=0; dirty=true; youEl.textContent='0'; LS.setItem('nothing_clicks','0'); refreshTitle();
-  toast('Your nothing has been reset. The world remembers, though.');
-});
-$('#share').addEventListener('click',async()=>{
+// ===== share =====
+async function doShare(){
   const url='https://ol-projects.github.io/nothing/';
-  const text=`I clicked a button that does nothing ${mine.toLocaleString()} times. The world's up to ${((worldTotal||0)+pendingWorld).toLocaleString()}. Beat me: ${url}`;
-  try{ if(navigator.share){ await navigator.share({title:'Nothing.',text,url}); return; } }catch(e){}
-  try{ await navigator.clipboard.writeText(text); toast('Copied. Go inflict it on a friend.'); }
-  catch(e){ toast(text); }
-});
-function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),3400); }
+  const who=profile.name?`${profile.name} `:'I ';
+  const text=`${who}clicked a button that does nothing ${mine.toLocaleString()} times. The world's at ${((worldTotal||0)+pendingWorld).toLocaleString()}. Beat me: ${url}`;
+  try{ if(navigator.share){await navigator.share({title:'Nothing.',text,url});return;} }catch(e){}
+  try{ await navigator.clipboard.writeText(text); toast('Copied. Go inflict it on a friend.'); }catch(e){ toast(text); }
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400);}
 
-if('serviceWorker'in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+renderChip();
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 </script>
 </body>
 </html>
