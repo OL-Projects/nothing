@@ -285,15 +285,16 @@ function initGL(canvas){
   in vec2 uv; out vec4 frag;
   uniform vec2  iRes;
   uniform float iTime;
-  uniform vec2  iOrbit;        // drag orbit (yaw,pitch)
+  uniform vec2  iOrbit;
   uniform int   nRip;
-  uniform vec3  rip[8];        // xyz = sphere-surface point (object space), unused .w
+  uniform vec3  rip[8];
   uniform float ripStr[8];
-  uniform float ripT[8];       // birth time of each ripple
+  uniform float ripT[8];
+
+  #define PI 3.14159265
 
   float hash(vec3 p){ p=fract(p*0.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float hash21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-  // value noise for nebula
   float vnoise(vec3 x){
     vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
     float n=i.x+i.y*57.+i.z*113.;
@@ -301,42 +302,41 @@ function initGL(canvas){
     float e=hash(vec3(n+113.)),g=hash(vec3(n+114.)),h=hash(vec3(n+170.)),ii=hash(vec3(n+171.));
     return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),mix(mix(e,g,f.x),mix(h,ii,f.x),f.y),f.z);
   }
-  float fbm(vec3 p){ float v=0.,a=.5; for(int i=0;i<4;i++){ v+=a*vnoise(p); p*=2.03; a*=.5; } return v; }
+  float fbm(vec3 p){ float v=0.,a=.5; for(int i=0;i<5;i++){ v+=a*vnoise(p); p*=2.03; a*=.5; } return v; }
 
   mat3 rotY(float a){ float c=cos(a),s=sin(a); return mat3(c,0,s, 0,1,0, -s,0,c); }
   mat3 rotX(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
 
-  // Deep, vast starfield — many layers with parallax + slow drift, plus a faint nebula.
-  vec3 universe(vec3 rd){
-    vec3 col=vec3(0.);
-    // faint nebula bands from fbm along the ray direction
-    float neb = fbm(rd*2.2 + vec3(0.0,0.0,iTime*0.01));
-    neb = smoothstep(0.55,0.95,neb);
-    col += neb * vec3(0.05,0.09,0.16) * 0.7;
-    float neb2 = fbm(rd*3.7 + vec3(10.0,5.0,-iTime*0.008));
-    col += smoothstep(0.6,1.0,neb2) * vec3(0.10,0.05,0.14) * 0.5;
-    // star layers
-    for(int L=0; L<6; L++){
+  // Directional environment: deep-space nebula + multi-layer stars, sampled by a direction.
+  // Reused BOTH for the background AND for the sphere's reflections (that's the next-gen jump).
+  vec3 envColor(vec3 dir){
+    vec3 col=vec3(0.0);
+    // layered nebula with color variation
+    float n1=fbm(dir*2.0 + vec3(0.0,0.0,iTime*0.008));
+    float n2=fbm(dir*4.3 + vec3(7.0,3.0,-iTime*0.006));
+    float n3=fbm(dir*1.1 + vec3(-4.0,9.0,iTime*0.004));
+    col += smoothstep(0.55,0.95,n1) * vec3(0.05,0.09,0.18) * 0.75;
+    col += smoothstep(0.65,1.0,n2)  * vec3(0.13,0.05,0.17) * 0.55;
+    col += smoothstep(0.6,1.0,n3) * vec3(0.03,0.12,0.14) * 0.45;
+    // deep base tint gradient
+    col += mix(vec3(0.004,0.006,0.012), vec3(0.01,0.02,0.04), dir.y*0.5+0.5);
+    // stars: several density layers with round cores + soft glow + chromatic twinkle
+    for(int L=0; L<7; L++){
       float fl=float(L);
-      float scale = 8.0 + fl*13.0;
-      vec3 dir = rd;
-      // slow drift so the universe feels alive
-      dir.xy += vec2(sin(iTime*0.02+fl), cos(iTime*0.015+fl))*0.002*(fl+1.0);
-      vec3 pos = dir*scale;
-      vec3 cell=floor(pos); vec3 f=fract(pos);
-      float h=hash(cell+fl*19.7);
-      float thresh = 0.982 - fl*0.004;
-      if(h>thresh){
-        vec2 sub=f.xy-0.5;
-        // star position jitter within cell
-        vec2 jitter=(vec2(hash(cell+1.3),hash(cell+2.7))-0.5)*0.6;
-        float d=length(sub-jitter);
-        float core=smoothstep(0.10,0.0,d);
-        float glow=smoothstep(0.35,0.0,d)*0.25;
-        float tw=0.6+0.4*sin(iTime*(1.0+h*2.0)+h*60.0);
-        vec3 tint=mix(vec3(0.6,0.75,1.0),vec3(1.0,0.85,0.7),hash(cell+5.1));
-        float bright=(core+glow)*tw*(1.0-fl*0.12);
-        col += bright*tint;
+      float scale=10.0+fl*15.0;
+      vec3 d=dir;
+      d.xy += vec2(sin(iTime*0.015+fl), cos(iTime*0.012+fl))*0.0015*(fl+1.0);
+      vec3 pos=d*scale;
+      vec3 cell=floor(pos), f=fract(pos);
+      float h=hash(cell+fl*23.1);
+      if(h>0.986-fl*0.003){
+        vec2 jit=(vec2(hash(cell+1.7),hash(cell+3.9))-0.5)*0.7;
+        float dd=length(f.xy-0.5-jit);
+        float core=smoothstep(0.06,0.0,dd);
+        float glow=smoothstep(0.4,0.0,dd)*0.18;
+        float tw=0.55+0.45*sin(iTime*(0.8+h*2.5)+h*80.0);
+        vec3 tint=mix(vec3(0.6,0.75,1.0), vec3(1.0,0.8,0.6), hash(cell+6.2));
+        col += (core*2.2+glow)*tw*tint*(1.0-fl*0.10);
       }
     }
     return col;
@@ -347,63 +347,115 @@ function initGL(canvas){
     h=sqrt(h); t=-b-h; if(t<0.0) return false; pos=ro+rd*t; n=normalize(pos); return true;
   }
 
+  // GGX-ish specular
+  float dGGX(float ndh, float rough){ float a=rough*rough; float a2=a*a; float d=(ndh*ndh)*(a2-1.0)+1.0; return a2/(PI*d*d); }
+  float gSchlick(float ndv, float k){ return ndv/(ndv*(1.0-k)+k); }
+  vec3 fresnelSchlick(float ct, vec3 f0){ return f0 + (1.0-f0)*pow(1.0-ct,5.0); }
+
+  vec3 shadeSphere(vec3 n, vec3 V, vec3 objN, vec3 rdR, mat3 rot){
+    // two lights for cinematic key+rim (defined in VIEW space, rotated into object space
+    // so lighting stays fixed to the camera while the sphere orbits)
+    vec3 L1=rot*normalize(vec3(0.35,0.45,0.82));  // key toward viewer
+    vec3 L2=rot*normalize(vec3(-0.7,0.1,0.4));     // rim (cool, side)
+    vec3 baseAlbedo=vec3(0.20,0.26,0.40);
+    float rough=0.38;
+    vec3 F0=vec3(0.11);
+
+    vec3 col=vec3(0.0);
+    // --- environment reflection: mirror the starfield (softened) ---
+    vec3 R=reflect(-V,n);
+    vec3 envRefl=envColor(R)*0.8;
+    float ndv=max(dot(n,V),0.0);
+    vec3 F=fresnelSchlick(ndv,F0);
+    vec3 envDiff=envColor(n)*0.5;
+
+    // --- analytic lights (PBR-ish) with stronger key so it's clearly lit ---
+    for(int i=0;i<2;i++){
+      vec3 L = i==0?L1:L2;
+      vec3 lc = i==0?vec3(1.0,0.96,0.88):vec3(0.45,0.62,1.0);
+      float lint = i==0?1.8:0.8;
+      vec3 H=normalize(L+V);
+      float ndl=max(dot(n,L),0.0);
+      float ndh=max(dot(n,H),0.0);
+      float D=dGGX(ndh,rough);
+      float k=(rough+1.0); k=k*k/8.0;
+      float G=gSchlick(ndl,k)*gSchlick(ndv,k);
+      vec3 Fs=fresnelSchlick(max(dot(H,V),0.0),F0);
+      vec3 spec=(D*G*Fs)/max(4.0*ndl*ndv,0.001);
+      vec3 kd=(vec3(1.0)-Fs);
+      col += (kd*baseAlbedo/PI + spec)*lc*lint*ndl;
+    }
+    // ambient fill so the dark side isn't pure black
+    col += baseAlbedo*(envDiff + vec3(0.06,0.08,0.13));
+    col += F*envRefl*0.9;                     // reflected universe
+    // fresnel rim glow (iridescent)
+    float rim=pow(1.0-ndv,3.5);
+    col += rim*mix(vec3(0.15,0.4,0.85),vec3(0.5,0.25,0.7),0.5+0.5*sin(iTime*0.5))*0.6;
+    return col;
+  }
+
   void main(){
     vec2 p=(uv*iRes-0.5*iRes)/iRes.y;
     vec3 ro=vec3(0.0,0.0,7.0); vec3 rd=normalize(vec3(p*1.35,-1.0));
     mat3 rot=rotY(iOrbit.x)*rotX(iOrbit.y);
     vec3 rdR=rot*rd; vec3 roR=rot*ro;
 
-    vec3 col=universe(rdR);
+    vec3 col=envColor(rdR);
 
     float t; vec3 n, pos;
     if(hitSphere(roR,rdR,1.0,t,n,pos)){
-      // --- realistic dark glassy sphere ---
       vec3 V=-rdR;
-      vec3 ld=normalize(vec3(0.55,0.7,0.5));
-      float diff=max(dot(n,ld),0.0);
-      float fres=pow(1.0-max(dot(n,V),0.0),3.5);
-      // specular highlight
-      vec3 H=normalize(ld+V); float spec=pow(max(dot(n,H),0.0),60.0);
-      // subtle surface micro-detail
-      float detail=fbm(n*6.0+vec3(0.0,0.0,iTime*0.03))*0.06;
-      vec3 base=mix(vec3(0.015,0.02,0.035), vec3(0.05,0.07,0.12), diff);
-      base += detail*vec3(0.1,0.15,0.25);
+      col = shadeSphere(n,V,pos,rdR,rot);
 
-      // --- bioluminescent ripples: soft, organic, deep-sea glow ---
+      // --- bioluminescent ripples (soft, HDR so bloom picks them up) ---
       float bio=0.0;
       for(int i=0;i<8;i++){
         if(i>=nRip) break;
         vec3 c=normalize(rip[i]);
-        float ang=acos(clamp(dot(n,c),-1.0,1.0));   // geodesic distance from tap point
+        float ang=acos(clamp(dot(n,c),-1.0,1.0));
         float age=iTime-ripT[i];
-        if(age<0.0||age>3.2) continue;
-        float speed=1.35;                            // slower, gentler propagation
-        float front=age*speed;
+        if(age<0.0||age>3.4) continue;
+        float front=age*1.3;
         float d=ang-front;
-        // soft-but-visible ring (leading + faint trailing); wide enough to feel organic
-        float ring=exp(-22.0*d*d);
-        float trail=0.4*exp(-10.0*(d+0.28)*(d+0.28));
-        float envelope=exp(-age*0.95) * smoothstep(0.0,0.12,age); // fade in then out
-        bio += (ring+trail)*envelope*ripStr[i];
+        float ring=exp(-24.0*d*d);
+        float trail=0.4*exp(-11.0*(d+0.26)*(d+0.26));
+        float env=exp(-age*0.9)*smoothstep(0.0,0.12,age);
+        bio+=(ring+trail)*env*ripStr[i];
       }
-      // bioluminescent color: cool cyan-green, subsurface-ish, never harsh
-      vec3 bioCol = mix(vec3(0.12,0.62,0.6), vec3(0.3,0.95,0.78), 0.5+0.5*sin(iTime*0.7));
-      // visible glow but soft — bioluminescent, not neon
-      vec3 rc = bioCol * bio * 1.7;
-      // subsurface bleed: ripple lifts nearby base subtly
-      rc += bioCol * bio*bio * 0.3;
-
-      col = base + fres*vec3(0.12,0.28,0.5)*0.7 + spec*vec3(0.4,0.6,0.9)*0.5 + rc;
-      col += vec3(0.01,0.02,0.04); // faint ambient
+      vec3 bioCol=mix(vec3(0.15,0.75,0.68),vec3(0.35,1.0,0.8),0.5+0.5*sin(iTime*0.6));
+      col += bioCol*bio*2.2 + bioCol*bio*bio*0.5;    // HDR-bright core -> bloom below
     } else {
+      // atmospheric bloom-halo hugging the silhouette
       float rr=length(p*1.35);
-      float halo=smoothstep(0.34,0.15,rr);
-      col += vec3(0.10,0.25,0.5)*halo*0.10;
+      float halo=smoothstep(0.42,0.16,rr);
+      col += vec3(0.08,0.2,0.45)*halo*halo*0.35;
     }
 
-    col*=1.0-0.28*dot(p,p);          // vignette
-    col=col/(col+vec3(0.8));         // filmic-ish tonemap for high-quality range
-    col=pow(max(col,0.0),vec3(0.9)); // gamma
+    // --- cheap HDR bloom: sample env brightness around the pixel and add glow ---
+    // (single-pass approximate bloom — lifts bright stars/ripples into soft light)
+    float lum=dot(col,vec3(0.299,0.587,0.114));
+    vec3 bloom=vec3(0.0);
+    for(int i=0;i<6;i++){
+      float a=float(i)*1.0472;
+      vec2 off=vec2(cos(a),sin(a))*(2.5/iRes.y);
+      vec2 sp=(p+off);
+      vec3 rdo=normalize(vec3(sp*1.35,-1.0));
+      vec3 e=envColor(rot*rdo);
+      float el=dot(e,vec3(0.299,0.587,0.114));
+      bloom += e*smoothstep(0.6,1.4,el);
+    }
+    col += bloom*0.16;
+
+    // vignette
+    col*=1.0-0.30*dot(p,p);
+    // ACES-ish filmic tonemap (the cinematic curve)
+    col = (col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
+    col = clamp(col,0.0,1.0);
+    // gamma
+    col = pow(col, vec3(1.0/2.2));
+    // dithering to kill banding (next-gen smoothness)
+    float dith=(hash21(uv*iRes)-0.5)/255.0;
+    col += dith;
     frag=vec4(col,1.0);
   }`;
 
