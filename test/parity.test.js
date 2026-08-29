@@ -24,9 +24,9 @@ test('index.html inlines the tested display helpers (formatCount, fitFontPx)', (
 });
 
 test('inlined WebGL shader matches src/gl.js key constants', () => {
-  // camera + FOV + sphere size that define the composition
-  for (const marker of ['0.0,0.0,7.0', 'p*1.35', 'hitSphere', 'smoothstep(0.32,0.14,rr)',
-                         'exp(-40.0*d*d)', "vec3(0.35,0.9,1.0)"]) {
+  // camera + FOV + sphere size + new physics/graphics markers
+  for (const marker of ['0.0,0.0,7.0', 'p*1.35', 'hitSphere', 'universe(rdR)',
+                         'ripT[i]', 'bioCol', 'applyRot']) {
     assert.ok(gl.includes(marker), `src/gl.js should contain ${marker}`);
     assert.ok(html.includes(marker), `index.html inlined GL should contain ${marker}`);
   }
