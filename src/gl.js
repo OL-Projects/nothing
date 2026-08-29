@@ -1,10 +1,7 @@
-// Nothing — WebGL2 renderer: 3D sphere with click-point ripple physics + draggable
-// parallax star volume. Runs its own rAF loop; the click handler only pushes a ripple
-// source into a small ring buffer (never touches GL directly) so the click path stays fast.
-//
-// Exposes: initGL(canvas) -> { addRipple(u,v,strength), setPointer(dx,dy), pulse(), dispose() }
-//   addRipple(u,v): u,v in 0..1 screen space of the click; converted to sphere hit-point.
-//   setPointer(dx,dy): parallax/orbit offset in radians (drag).
+// Nothing — WebGL2 renderer: PBR sphere + env reflections + physics.
+// v11: momentum/flick orbit physics, damped ripple wave-trains, sphere impact response,
+// click-driven atmospheric glow, adaptive quality scaling, idle drift.
+// Click path stays off the GL thread: handlers only write to small buffers/uniform state.
 
 export function initGL(canvas){
   const gl = canvas.getContext('webgl2', {antialias:true, alpha:false, powerPreference:'high-performance'});
@@ -24,6 +21,9 @@ export function initGL(canvas){
   uniform vec3  rip[8];
   uniform float ripStr[8];
   uniform float ripT[8];
+  uniform float iPulse;   // sphere impact amplitude (jelly bounce), set by JS
+  uniform float iGlow;    // total live ripple energy -> atmosphere lights up
+  uniform float iQual;    // adaptive quality: 1.0 full, 0.5 reduced
 
   #define PI 3.14159265
 
@@ -41,22 +41,20 @@ export function initGL(canvas){
   mat3 rotY(float a){ float c=cos(a),s=sin(a); return mat3(c,0,s, 0,1,0, -s,0,c); }
   mat3 rotX(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
 
-  // Directional environment: deep-space nebula + multi-layer stars, sampled by a direction.
-  // Reused BOTH for the background AND for the sphere's reflections (that's the next-gen jump).
+  // Directional environment: reused for background AND sphere reflections.
   vec3 envColor(vec3 dir){
     vec3 col=vec3(0.0);
-    // layered nebula with color variation
     float n1=fbm(dir*2.0 + vec3(0.0,0.0,iTime*0.008));
     float n2=fbm(dir*4.3 + vec3(7.0,3.0,-iTime*0.006));
     float n3=fbm(dir*1.1 + vec3(-4.0,9.0,iTime*0.004));
     col += smoothstep(0.55,0.95,n1) * vec3(0.05,0.09,0.18) * 0.75;
     col += smoothstep(0.65,1.0,n2)  * vec3(0.13,0.05,0.17) * 0.55;
     col += smoothstep(0.6,1.0,n3) * vec3(0.03,0.12,0.14) * 0.45;
-    // deep base tint gradient
     col += mix(vec3(0.004,0.006,0.012), vec3(0.01,0.02,0.04), dir.y*0.5+0.5);
-    // stars: several density layers with round cores + soft glow + chromatic twinkle
+    float maxL = iQual>0.75 ? 7.0 : 4.0;   // adaptive star depth
     for(int L=0; L<7; L++){
       float fl=float(L);
+      if(fl>=maxL) break;
       float scale=10.0+fl*15.0;
       vec3 d=dir;
       d.xy += vec2(sin(iTime*0.015+fl), cos(iTime*0.012+fl))*0.0015*(fl+1.0);
@@ -81,29 +79,26 @@ export function initGL(canvas){
     h=sqrt(h); t=-b-h; if(t<0.0) return false; pos=ro+rd*t; n=normalize(pos); return true;
   }
 
-  // GGX-ish specular
   float dGGX(float ndh, float rough){ float a=rough*rough; float a2=a*a; float d=(ndh*ndh)*(a2-1.0)+1.0; return a2/(PI*d*d); }
   float gSchlick(float ndv, float k){ return ndv/(ndv*(1.0-k)+k); }
   vec3 fresnelSchlick(float ct, vec3 f0){ return f0 + (1.0-f0)*pow(1.0-ct,5.0); }
 
   vec3 shadeSphere(vec3 n, vec3 V, vec3 objN, vec3 rdR, mat3 rot){
-    // two lights for cinematic key+rim (defined in VIEW space, rotated into object space
-    // so lighting stays fixed to the camera while the sphere orbits)
-    vec3 L1=rot*normalize(vec3(0.35,0.45,0.82));  // key toward viewer
-    vec3 L2=rot*normalize(vec3(-0.7,0.1,0.4));     // rim (cool, side)
+    // lights defined in VIEW space, rotated into object space so lighting stays
+    // camera-fixed while the sphere orbits
+    vec3 L1=rot*normalize(vec3(0.35,0.45,0.82));
+    vec3 L2=rot*normalize(vec3(-0.7,0.1,0.4));
     vec3 baseAlbedo=vec3(0.20,0.26,0.40);
     float rough=0.38;
     vec3 F0=vec3(0.11);
 
     vec3 col=vec3(0.0);
-    // --- environment reflection: mirror the starfield (softened) ---
     vec3 R=reflect(-V,n);
     vec3 envRefl=envColor(R)*0.8;
     float ndv=max(dot(n,V),0.0);
     vec3 F=fresnelSchlick(ndv,F0);
     vec3 envDiff=envColor(n)*0.5;
 
-    // --- analytic lights (PBR-ish) with stronger key so it's clearly lit ---
     for(int i=0;i<2;i++){
       vec3 L = i==0?L1:L2;
       vec3 lc = i==0?vec3(1.0,0.96,0.88):vec3(0.45,0.62,1.0);
@@ -119,10 +114,8 @@ export function initGL(canvas){
       vec3 kd=(vec3(1.0)-Fs);
       col += (kd*baseAlbedo/PI + spec)*lc*lint*ndl;
     }
-    // ambient fill so the dark side isn't pure black
     col += baseAlbedo*(envDiff + vec3(0.06,0.08,0.13));
-    col += F*envRefl*0.9;                     // reflected universe
-    // fresnel rim glow (iridescent)
+    col += F*envRefl*0.9;
     float rim=pow(1.0-ndv,3.5);
     col += rim*mix(vec3(0.15,0.4,0.85),vec3(0.5,0.25,0.7),0.5+0.5*sin(iTime*0.5))*0.6;
     return col;
@@ -136,60 +129,61 @@ export function initGL(canvas){
 
     vec3 col=envColor(rdR);
 
+    // sphere radius breathes on impact (jelly response, driven by JS spring)
+    float radius=1.0+iPulse;
+
     float t; vec3 n, pos;
-    if(hitSphere(roR,rdR,1.0,t,n,pos)){
+    if(hitSphere(roR,rdR,radius,t,n,pos)){
       vec3 V=-rdR;
       col = shadeSphere(n,V,pos,rdR,rot);
 
-      // --- bioluminescent ripples (soft, HDR so bloom picks them up) ---
+      // --- bioluminescent DAMPED WAVE TRAINS (real-water feel) ---
       float bio=0.0;
       for(int i=0;i<8;i++){
         if(i>=nRip) break;
         vec3 c=normalize(rip[i]);
         float ang=acos(clamp(dot(n,c),-1.0,1.0));
         float age=iTime-ripT[i];
-        if(age<0.0||age>3.4) continue;
+        if(age<0.0||age>3.8) continue;
         float front=age*1.3;
         float d=ang-front;
-        float ring=exp(-24.0*d*d);
-        float trail=0.4*exp(-11.0*(d+0.26)*(d+0.26));
-        float env=exp(-age*0.9)*smoothstep(0.0,0.12,age);
-        bio+=(ring+trail)*env*ripStr[i];
+        // wave train: leading crest + two trailing crests, each weaker & wider (dispersion)
+        float w1=exp(-24.0*d*d);
+        float d2=d+0.30; float w2=0.45*exp(-16.0*d2*d2);
+        float d3=d+0.62; float w3=0.20*exp(-11.0*d3*d3);
+        float env=exp(-age*0.85)*smoothstep(0.0,0.10,age);
+        bio+=(w1+w2+w3)*env*ripStr[i];
       }
       vec3 bioCol=mix(vec3(0.15,0.75,0.68),vec3(0.35,1.0,0.8),0.5+0.5*sin(iTime*0.6));
-      col += bioCol*bio*2.2 + bioCol*bio*bio*0.5;    // HDR-bright core -> bloom below
+      col += bioCol*bio*2.2 + bioCol*bio*bio*0.5;
     } else {
-      // atmospheric bloom-halo hugging the silhouette
+      // atmospheric halo — brightens with live ripple energy (clicks light the cosmos)
       float rr=length(p*1.35);
       float halo=smoothstep(0.42,0.16,rr);
-      col += vec3(0.08,0.2,0.45)*halo*halo*0.35;
+      float glowBoost = 0.35 + min(iGlow,2.5)*0.55;
+      vec3 haloCol = mix(vec3(0.08,0.2,0.45), vec3(0.10,0.5,0.45), min(iGlow*0.5,1.0));
+      col += haloCol*halo*halo*glowBoost;
     }
 
-    // --- cheap HDR bloom: sample env brightness around the pixel and add glow ---
-    // (single-pass approximate bloom — lifts bright stars/ripples into soft light)
-    float lum=dot(col,vec3(0.299,0.587,0.114));
-    vec3 bloom=vec3(0.0);
-    for(int i=0;i<6;i++){
-      float a=float(i)*1.0472;
-      vec2 off=vec2(cos(a),sin(a))*(2.5/iRes.y);
-      vec2 sp=(p+off);
-      vec3 rdo=normalize(vec3(sp*1.35,-1.0));
-      vec3 e=envColor(rot*rdo);
-      float el=dot(e,vec3(0.299,0.587,0.114));
-      bloom += e*smoothstep(0.6,1.4,el);
+    // HDR bloom on bright env points (skipped at reduced quality)
+    if(iQual>0.75){
+      vec3 bloom=vec3(0.0);
+      for(int i=0;i<6;i++){
+        float a=float(i)*1.0472;
+        vec2 off=vec2(cos(a),sin(a))*(2.5/iRes.y);
+        vec3 rdo=normalize(vec3((p+off)*1.35,-1.0));
+        vec3 e=envColor(rot*rdo);
+        float el=dot(e,vec3(0.299,0.587,0.114));
+        bloom += e*smoothstep(0.6,1.4,el);
+      }
+      col += bloom*0.16;
     }
-    col += bloom*0.16;
 
-    // vignette
     col*=1.0-0.30*dot(p,p);
-    // ACES-ish filmic tonemap (the cinematic curve)
-    col = (col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
+    col = (col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);  // ACES-ish
     col = clamp(col,0.0,1.0);
-    // gamma
     col = pow(col, vec3(1.0/2.2));
-    // dithering to kill banding (next-gen smoothness)
-    float dith=(hash21(uv*iRes)-0.5)/255.0;
-    col += dith;
+    col += (hash21(uv*iRes)-0.5)/255.0;   // dither
     frag=vec4(col,1.0);
   }`;
 
@@ -209,16 +203,27 @@ export function initGL(canvas){
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1, 3,-1, -1,3]),gl.STATIC_DRAW);
   const loc=gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
 
-  const U={ iRes:gl.getUniformLocation(prog,'iRes'), iTime:gl.getUniformLocation(prog,'iTime'),
-    iOrbit:gl.getUniformLocation(prog,'iOrbit'), nRip:gl.getUniformLocation(prog,'nRip'),
-    rip:gl.getUniformLocation(prog,'rip'), ripStr:gl.getUniformLocation(prog,'ripStr'),
-    ripT:gl.getUniformLocation(prog,'ripT') };
+  const U={};
+  for(const u of ['iRes','iTime','iOrbit','nRip','rip','ripStr','ripT','iPulse','iGlow','iQual'])
+    U[u]=gl.getUniformLocation(prog,u);
 
   const MAXR=8;
   const rip=new Float32Array(MAXR*3), ripStr=new Float32Array(MAXR), ripT=new Float32Array(MAXR);
   let ripCount=0, ripHead=0;
-  let orbit=[0.0,0.0], orbitTarget=[0.0,0.0];
   let dead=false, start=performance.now();
+
+  // ---------- orbit physics: momentum + flick + damping + idle drift ----------
+  let orbit=[0.0,0.0];          // current
+  let orbitTarget=[0.0,0.0];    // grab target while dragging
+  let vel=[0.0,0.0];            // angular velocity (rad/s) after release
+  let dragging=false;
+  let lastInteract=performance.now();
+
+  // ---------- impact spring (jelly bounce) ----------
+  let pulseT=-10;
+
+  // ---------- adaptive quality ----------
+  let qual=1.0, frameAcc=0, frameN=0, lastFrame=performance.now();
 
   function resize(){
     const dpr=Math.min(window.devicePixelRatio||1, 2);
@@ -226,27 +231,20 @@ export function initGL(canvas){
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; gl.viewport(0,0,w,h); }
   }
 
-  // rotation helpers (match the shader's rotY(orbit.x)*rotX(orbit.y))
   function applyRot(v, ox, oy){
-    // rotY(ox)
     let cx=Math.cos(ox), sx=Math.sin(ox);
     let x=cx*v[0]+sx*v[2], y=v[1], z=-sx*v[0]+cx*v[2];
-    // rotX(oy)
     let cy=Math.cos(oy), sy=Math.sin(oy);
     let y2=cy*y - sy*z, z2=sy*y + cy*z;
     return [x, y2, z2];
   }
 
-  // Precise physics: cast the screen ray, apply the SAME orbit rotation the shader uses
-  // (rot = rotY(ox)*rotX(oy)), intersect the unit sphere, and store the object-space hit
-  // point. The shader then measures geodesic distance from that exact point → the ripple
-  // originates from precisely where the finger touched the sphere, orbit included.
+  // precise physics: ray-cast with current orbit so the ripple starts at the true tap point
   function addRipple(u,v,strength){
     const px=(u*canvas.clientWidth-0.5*canvas.clientWidth)/canvas.clientHeight;
     const py=(v*canvas.clientHeight-0.5*canvas.clientHeight)/canvas.clientHeight;
     let rd=[px*1.35,-py*1.35,-1.0]; const rl=Math.hypot(rd[0],rd[1],rd[2]); rd=[rd[0]/rl,rd[1]/rl,rd[2]/rl];
     let ro=[0,0,7.0];
-    // rotate ray into object space exactly like the shader
     rd=applyRot(rd, orbit[0], orbit[1]);
     ro=applyRot(ro, orbit[0], orbit[1]);
     const b=ro[0]*rd[0]+ro[1]*rd[1]+ro[2]*rd[2];
@@ -256,7 +254,6 @@ export function initGL(canvas){
     if(disc>=0){ const t=-b-Math.sqrt(disc); dir=[ro[0]+rd[0]*t, ro[1]+rd[1]*t, ro[2]+rd[2]*t];
       const dl=Math.hypot(dir[0],dir[1],dir[2]); dir=[dir[0]/dl,dir[1]/dl,dir[2]/dl]; }
     else {
-      // missed sphere: project the ray onto the nearest surface point (closest approach dir)
       const closest=[ro[0]-b*rd[0], ro[1]-b*rd[1], ro[2]-b*rd[2]];
       const cl=Math.hypot(closest[0],closest[1],closest[2])||1;
       dir=[closest[0]/cl, closest[1]/cl, closest[2]/cl];
@@ -266,16 +263,59 @@ export function initGL(canvas){
     ripStr[ripHead]=Math.min(2.0, strength||1.0);
     ripT[ripHead]=(performance.now()-start)/1000;
     ripHead=(ripHead+1)%MAXR; ripCount=Math.min(MAXR, ripCount+1);
+    pulseT=performance.now();          // sphere physically reacts
+    lastInteract=performance.now();
   }
   function pulse(){ addRipple(0.5,0.5,1.2); }
-  function setPointer(dx,dy){ orbitTarget[0]=dx; orbitTarget[1]=dy; }
+
+  // drag lifecycle for momentum physics
+  function beginDrag(){ dragging=true; vel=[0,0]; lastInteract=performance.now(); }
+  function setPointer(dx,dy){ orbitTarget[0]=dx; orbitTarget[1]=Math.max(-1.1,Math.min(1.1,dy)); lastInteract=performance.now(); }
+  function release(vx,vy){ dragging=false; vel=[vx,vy]; lastInteract=performance.now(); }
+
+  function totalGlow(nowS){
+    let g=0;
+    for(let i=0;i<ripCount;i++){
+      const age=nowS-ripT[i];
+      if(age>=0&&age<3.8) g+=Math.exp(-age*0.85)*ripStr[i];
+    }
+    return g;
+  }
 
   function loop(){
     if(dead) return;
     resize();
-    const time=(performance.now()-start)/1000;
-    orbit[0]+=(orbitTarget[0]-orbit[0])*0.08;
-    orbit[1]+=(orbitTarget[1]-orbit[1])*0.08;
+    const now=performance.now();
+    const dt=Math.min(0.05,(now-lastFrame)/1000); lastFrame=now;
+    const time=(now-start)/1000;
+
+    // --- adaptive quality: rolling avg frame time with hysteresis ---
+    frameAcc+=dt; frameN++;
+    if(frameN>=60){
+      const avg=frameAcc/frameN*1000;
+      if(avg>14 && qual>0.5) qual=0.5;         // dropping below ~70fps → reduce
+      else if(avg<9 && qual<1.0) qual=1.0;     // comfortably fast → restore
+      frameAcc=0; frameN=0;
+    }
+
+    // --- orbit integration ---
+    if(dragging){
+      orbit[0]+=(orbitTarget[0]-orbit[0])*0.25;   // stiff grab
+      orbit[1]+=(orbitTarget[1]-orbit[1])*0.25;
+    } else {
+      // momentum with exponential damping
+      orbit[0]+=vel[0]*dt;
+      orbit[1]=Math.max(-1.1,Math.min(1.1, orbit[1]+vel[1]*dt));
+      const damp=Math.pow(0.045, dt);            // ~96%/s decay feel
+      vel[0]*=damp; vel[1]*=damp;
+      // idle drift: after 4s untouched, the cosmos slowly turns
+      if(now-lastInteract>4000){ vel[0]+= (0.02-vel[0])*0.02; }
+    }
+
+    // --- impact spring: damped oscillation (jelly) ---
+    const pa=(now-pulseT)/1000;
+    const pulse = pa<1.2 ? 0.02*Math.exp(-pa*5.0)*Math.sin(pa*30.0) : 0.0;
+
     gl.useProgram(prog);
     gl.uniform2f(U.iRes, canvas.width, canvas.height);
     gl.uniform1f(U.iTime, time);
@@ -284,10 +324,15 @@ export function initGL(canvas){
     gl.uniform3fv(U.rip, rip);
     gl.uniform1fv(U.ripStr, ripStr);
     gl.uniform1fv(U.ripT, ripT);
+    gl.uniform1f(U.iPulse, pulse);
+    gl.uniform1f(U.iGlow, totalGlow(time));
+    gl.uniform1f(U.iQual, qual);
     gl.drawArrays(gl.TRIANGLES,0,3);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
-  return { addRipple, pulse, setPointer, dispose(){ dead=true; } };
+  return { addRipple, pulse, setPointer, beginDrag, release,
+           getOrbit(){ return [orbit[0], orbit[1]]; },
+           getQuality(){ return qual; }, dispose(){ dead=true; } };
 }
