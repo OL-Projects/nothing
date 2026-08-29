@@ -238,17 +238,52 @@ function byHourOfDay(b){const o=new Array(24).fill(0);for(const k in b){const hh
 function byDay(b,today,days){const o=[];for(let i=days-1;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);o.push({day:dayKey(d),count:clicksOnDay(b,d)});}return o;}
 function peakHour(b){const a=byHourOfDay(b);let best=0;for(let h=1;h<24;h++){if(a[h]>a[best])best=h;}return{hour:best,count:a[best]};}
 
-// ===== state =====
-const LS=window.localStorage;
+// ===== inlined tested persistence (mirrors src/persist.js, covered by node --test) =====
+function mergeBuckets(a,b){const o={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);
+  for(const k of ks){o[k]=Math.max((a&&a[k])||0,(b&&b[k])||0);}return o;}
+function sumBuckets(b){let t=0;for(const k in b)t+=b[k];return t;}
+function reconcile(idb,ls,scalar,recKey){const merged=mergeBuckets(idb||{},ls||{});let total=sumBuckets(merged);
+  const sc=Number(scalar)||0;if(sc>total){merged[recKey]=(merged[recKey]||0)+(sc-total);total=sc;}return{buckets:merged,total};}
+const DB_NAME='nothing_db',STORE='state';
+function openDB(){return new Promise((res,rej)=>{if(!('indexedDB'in window))return rej(new Error('no-idb'));
+  const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(key){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readonly');
+  const g=tx.objectStore(STORE).get(key);g.onsuccess=()=>{db.close();res(g.result);};g.onerror=()=>{db.close();res(undefined);};});}catch(e){return undefined;}}
+async function idbSet(key,val){try{const db=await openDB();return await new Promise(res=>{const tx=db.transaction(STORE,'readwrite');
+  tx.objectStore(STORE).put(val,key);tx.oncomplete=()=>{db.close();res(true);};tx.onerror=()=>{db.close();res(false);};});}catch(e){return false;}}
+
+// safe localStorage (private mode can throw)
+const LS=(()=>{try{const t='__n';window.localStorage.setItem(t,'1');window.localStorage.removeItem(t);return window.localStorage;}
+  catch(e){const m={};return{getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];}};}})();
+
+// ===== state (loaded synchronously from LS first; IDB reconciled async right after) =====
 let buckets={};
 try{ buckets=JSON.parse(LS.getItem('nothing_buckets')||'{}'); }catch(e){ buckets={}; }
-let mine=totalClicks(buckets);
-// migrate old flat counter if present and buckets empty
+let mine=sumBuckets(buckets);
+// migrate legacy flat counter
 if(mine===0){ const old=Number(LS.getItem('nothing_clicks')||0); if(old>0){ buckets[bucketKey(new Date())]=old; mine=old; } }
+// scalar redundancy: if a scalar total survived but buckets were wiped, recover it
+{ const sc=Number(LS.getItem('nothing_total')||0); if(sc>mine){ buckets['~recovered']=(buckets['~recovered']||0)+(sc-mine); mine=sc; } }
 let pendingWorld=0, worldTotal=null;
 let profile={ name:LS.getItem('nothing_name')||'', av:LS.getItem('nothing_av')||'🙂', img:LS.getItem('nothing_img')||'' };
 let bestDay=Number(LS.getItem('nothing_bestday')||0);
 let bestCps=Number(LS.getItem('nothing_bestcps')||0);
+
+// Async: reconcile with IndexedDB (the durable store) — heals either store from the other,
+// never shrinks the total. Runs once at startup before the user can lose anything.
+(async()=>{
+  const idbBuckets=await idbGet('buckets');
+  const idbTotal=await idbGet('total');
+  const r=reconcile(idbBuckets, buckets, Math.max(Number(idbTotal)||0, Number(LS.getItem('nothing_total')||0)), '~recovered');
+  buckets=r.buckets; mine=r.total; displayMine=mine; dirty=true;
+  youEl.textContent=mine.toLocaleString();
+  persist(); // write the healed state back to BOTH stores immediately
+})();
+
+// Ask the browser to protect our storage from eviction (best-effort; granted on real
+// engagement / installed PWA). We never rely on it — the layering stands regardless.
+if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
 
 // ===== high-perf click loop =====
 const btn=$('#btn'), youEl=$('#youN'), fx=$('#fx');
@@ -303,12 +338,22 @@ async function syncWorld(){
     const d=await r.json(); if(typeof d.value==='number')worldTotal=d.value; renderWorld();
   }catch(e){ pendingWorld+=batch; }
 }
-function persist(){ LS.setItem('nothing_buckets',JSON.stringify(buckets));
+function persist(){
+  // localStorage mirror (synchronous, crash-safe) + redundant scalar total
+  const total=sumBuckets(buckets);
+  LS.setItem('nothing_buckets',JSON.stringify(buckets));
+  LS.setItem('nothing_total',String(total));
   const td=clicksOnDay(buckets,new Date()); if(td>bestDay){bestDay=td;LS.setItem('nothing_bestday',String(bestDay));}
+  // IndexedDB durable write-through (async, eviction-protected) — buckets + scalar
+  idbSet('buckets',buckets); idbSet('total',total);
 }
 fetchWorld(); setInterval(syncWorld,2500); setInterval(fetchWorld,8000);
-addEventListener('visibilitychange',()=>{ if(document.hidden){ persist(); if(pendingWorld>0){const b=pendingWorld;pendingWorld=0;
-  fetch(`${COUNTER}/update/${NS}/${KEY}?value=${b}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=b;});}}});
+setInterval(persist, 4000); // extra safety net independent of click sync
+function hardFlush(){ persist(); if(pendingWorld>0){const b=pendingWorld;pendingWorld=0;
+  fetch(`${COUNTER}/update/${NS}/${KEY}?value=${b}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`},keepalive:true}).catch(()=>{pendingWorld+=b;});}}
+addEventListener('visibilitychange',()=>{ if(document.hidden) hardFlush(); });
+addEventListener('pagehide', hardFlush);
+addEventListener('beforeunload', ()=>persist());
 
 // ===== navigation =====
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$('#'+id).classList.add('active');
