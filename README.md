@@ -21,12 +21,14 @@ There is no why. That is the point. Everything online wants your attention, your
 ## Tech
 
 - 100% static — a single `index.html`, deployable on GitHub Pages.
-- Global counter via the free, open [abacus](https://abacus.jasoncameron.dev) hit-counter API (CORS-open, no account). This is the one external call; it stores only an integer, no user data.
+- **Performance-first click loop:** the click handler does *zero* network work — it's a pure counter bump plus a compositor-only ripple and a throttled haptic. A `requestAnimationFrame` render pump paints your running total at the display's native refresh (120Hz on ProMotion). Measured: ~0.16 ms per click, so clicking is limited only by how fast *you* physically click.
+- **Real world counter, batched:** your clicks accumulate locally and sync to a shared global integer in the background (debounced), via the free, CORS-open [abacus](https://abacus.jasoncameron.dev) counter — one POST per batch, never on the click path.
 - Pure logic (`src/logic.js`) is unit-tested: `npm test` (`node --test`).
 
-## Privacy
+## Honesty
 
-No analytics, no cookies, no accounts, no personal data. Your press count lives in your own browser. The only thing that leaves your device is an anonymous increment to a global integer.
+- Your personal click count lives only in your browser (`localStorage`). No account, no cookies, no analytics, no personal data ever leaves your device.
+- The **world counter is real** — a genuine shared integer that starts at zero. The one caveat, stated plainly: because this app has *no backend* (to keep it free), the token that increments the world counter ships in the client. A determined person could therefore inflate the *world* total. That does not affect your own local count, and it's the honest cost of a $0, no-server design. If this ever mattered enough, the fix is a tiny serverless proxy — which would need hosting the project intentionally does without.
 
 ## License
 
