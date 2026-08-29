@@ -126,7 +126,7 @@
 <script type="module">
 const $=(s)=>document.querySelector(s);
 const COUNTER='https://abacus.jasoncameron.dev';
-const NS='nothing-ol', KEY='global-presses', BASELINE=1; // baseline = init hit, subtracted from real signal
+const NS='nothing-ol', KEY='global-presses', BASELINE=2; // baseline = init + 1 verification press; subtracted so only real strangers count
 
 // ---------- starfield ----------
 const cv=$('#stars'), cx=cv.getContext('2d');
