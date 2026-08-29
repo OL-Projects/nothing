@@ -5,15 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Nothing.</title>
 <meta name="description" content="A button that does nothing. Click the sphere. Watch ripples travel across it. Your clicks are saved forever; the world's count is live.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#040406">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nothing">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="canonical" href="https://ol-projects.github.io/nothing/">
 <meta property="og:title" content="Nothing.">
 <meta property="og:description" content="A button that does nothing. Click the sphere; watch it ripple. Your stats + the world's count, both real.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ol-projects.github.io/nothing/">
+<meta property="og:image" content="https://ol-projects.github.io/nothing/icons/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ol-projects.github.io/nothing/icons/icon-512.png">
 <style>
   :root{
     --bg:#040406; --ink:#f4f6fb; --dim:#8890a4; --dimmer:#3a3e4c;
@@ -102,9 +111,19 @@
   svg.chart{width:100%; display:block}
   .field{margin:16px 0}
   .field label{display:block; font-size:.76rem; color:var(--dim); margin-bottom:8px; letter-spacing:.04em}
-  .field input[type=text]{width:100%; background:#0a0b10; border:1px solid var(--panelln); border-radius:11px;
+  .field input[type=text],.field input[type=password]{width:100%; background:#0a0b10; border:1px solid var(--panelln); border-radius:11px;
     color:var(--ink); padding:12px 13px; font-size:1rem; -webkit-user-select:text; user-select:text; outline:none}
-  .field input[type=text]:focus{border-color:var(--glow)}
+  .field input[type=text]:focus,.field input[type=password]:focus{border-color:var(--glow)}
+  .acctmsg{font-size:.82rem; margin-top:10px; min-height:1em; letter-spacing:.01em}
+  .acctmsg.err{color:#ff8095} .acctmsg.ok{color:#4fd08a}
+  .globalboard{display:flex; flex-direction:column; gap:2px}
+  .lbrow{display:flex; align-items:center; gap:12px; padding:9px 4px; border-bottom:1px solid rgba(255,255,255,.04); font-size:.92rem}
+  .lbrow:last-child{border-bottom:none}
+  .lbrow .rk{width:30px; color:var(--dim); font-variant-numeric:tabular-nums; text-align:right; font-weight:500}
+  .lbrow .nm{flex:1; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .lbrow .ct{color:var(--glow); font-variant-numeric:tabular-nums; font-weight:500}
+  .lbrow.me{background:rgba(95,208,255,.07); border-radius:8px; padding-left:8px; padding-right:8px}
+  .lbrow.top1 .rk{color:#ffd479} .lbrow.top2 .rk{color:#cfd8e6} .lbrow.top3 .rk{color:#e0a878}
   .avatarpick{display:grid; grid-template-columns:repeat(5,1fr); gap:9px; margin-top:4px}
   .avatarpick .opt{aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center;
     font-size:1.3rem; background:#101219; border:1px solid var(--panelln); cursor:pointer; color:var(--dim)}
@@ -230,11 +249,34 @@
     <div class="charttitle"><span id="icMedal"></span>Your personal bests</div>
     <div id="bests" style="color:var(--dim); font-size:.9rem; line-height:2"></div>
   </div>
+  <div class="card" id="accountCard">
+    <div class="charttitle"><span id="icGlobe"></span>Global leaderboard</div>
+    <div id="acctSignedOut">
+      <div class="muted" style="margin-bottom:12px">Create a free account to claim your rank among every human. Username + password only — no email, no tracking.</div>
+      <div class="field"><label>Username</label><input id="acctUser" type="text" autocomplete="username" placeholder="3–20 letters/numbers" maxlength="20"></div>
+      <div class="field"><label>Password</label><input id="acctPass" type="password" autocomplete="current-password" placeholder="min 8 characters"></div>
+      <div class="row">
+        <button class="act primary" id="btnSignup"><span id="icUserPlus"></span>Create account</button>
+        <button class="act" id="btnLogin">Log in</button>
+      </div>
+      <div id="acctMsg" class="acctmsg"></div>
+    </div>
+    <div id="acctSignedIn" class="hidden">
+      <div class="muted" style="margin-bottom:10px">Signed in as <b id="acctName" style="color:var(--ink)"></b> · rank <b id="acctRank" style="color:var(--glow)">—</b></div>
+      <div class="row">
+        <button class="act primary" id="btnSync"><span id="icSync"></span>Sync my score</button>
+        <button class="act" id="btnLogout">Log out</button>
+      </div>
+      <div id="acctMsg2" class="acctmsg"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="charttitle"><span id="icTrophy"></span>Top of the void <span id="lbCount" class="muted" style="font-weight:400"></span></div>
+    <div id="globalBoard" class="globalboard"><div class="muted" style="font-size:.9rem">Loading…</div></div>
+  </div>
   <div class="lbnote" id="globalLbNote">
-    <b>Planet-wide leaderboard of every human:</b> coming, honestly. A real global board of
-    named players needs a small server to hold everyone's scores safely (a purely free,
-    no-server version would let anyone forge entries). That one piece is staged for the owner
-    to switch on. Until then your ranks above are 100% real and your profile is truly private.
+    Ranks above are 100% real. When the owner enables the free server, this board goes live for
+    every human; until then it shows a friendly offline state and your local ranks stay accurate.
   </div>
   <div class="row"><button class="act primary" id="boardBack"><span id="icBack3"></span>Back</button></div>
 </div></section>
@@ -261,6 +303,9 @@ const icons={
   upload:_I('<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>'),
   check:_I('<path d="M20 6L9 17l-5-5"/>'),
   x:_I('<path d="M18 6L6 18M6 6l12 12"/>'),
+  trophy:_I('<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/>'),
+  userPlus:_I('<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2"/><path d="M18 8v6M15 11h6"/>'),
+  sync:_I('<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>'),
 };
 const avatarIcons={
   orbit:_I('<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/>',{w:1.4}),
@@ -637,6 +682,7 @@ setIc('icStats','stats');setIc('icRanks','ranks');setIc('icStatsH','stats');setI
 setIc('icUserH','user');setIc('icClock','clock');setIc('icCal','calendar');setIc('icMedal','medal');
 setIc('icUpload','upload');setIc('icCheck','check');setIc('icX','x');setIc('icShare1','share');
 setIc('icBack1','back');setIc('icBack2','back');setIc('icBack3','back');
+setIc('icGlobe','globe');setIc('icTrophy','trophy');setIc('icUserPlus','userPlus');setIc('icSync','sync');
 
 // ===== tested logic (mirrors src/logic.js) =====
 function titleFor(n){return n>=5000?'Legend of the Void':n>=1000?'Nothing Incarnate':n>=500?'Devout Clicker':n>=200?'Committed':n>=50?'Repeat Offender':n>=10?'Curious':n>=1?'Initiate':'';}
@@ -884,6 +930,8 @@ function renderBoard(){ mine=sumBuckets(buckets); $('#bYou').textContent=mine.to
   const w=(worldTotal||0)+pendingWorld; $('#bWorld').textContent=w?w.toLocaleString():'…';
   $('#bShare').textContent=w?((mine/w*100).toFixed(mine/w<0.01?3:1)+'%'):'—';
   $('#bests').innerHTML=`Best day: <b style="color:#f4f6fb">${bestDay.toLocaleString()}</b> clicks<br>Fastest: <b style="color:#f4f6fb">${bestCps}</b> clicks/sec<br>Title: <b style="color:#f4f6fb">${titleFor(mine)||'—'}</b>`;
+  if(authToken && API_BASE) syncScore(true);
+  loadBoard();
 }
 
 // ===== share =====
@@ -892,6 +940,96 @@ async function doShare(){ const url='https://ol-projects.github.io/nothing/'; co
   try{ if(navigator.share){await navigator.share({title:'Nothing.',text,url});return;} }catch(e){}
   try{ await navigator.clipboard.writeText(text); toast('Copied. Go inflict it on a friend.'); }catch(e){ toast(text); } }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400);}
+
+// ===== global accounts + leaderboard client =====
+// API base: empty string = backend not deployed yet (graceful offline state).
+// Owner flips this to the Worker URL after `wrangler deploy` (see server/DEPLOY.md).
+const API_BASE = (window.NOTHING_API_BASE || LS.getItem('nothing_api_base') || "").replace(/\/+$/,'');
+let authToken = LS.getItem('nothing_token') || null;
+let authUser  = LS.getItem('nothing_user')  || null;
+
+async function api(path, {method='GET', body=null, auth=false}={}){
+  if(!API_BASE) throw new Error('offline');
+  const headers={}; if(body) headers['Content-Type']='application/json';
+  if(auth && authToken) headers['Authorization']='Bearer '+authToken;
+  const res = await fetch(API_BASE+path, {method, headers, body: body?JSON.stringify(body):null});
+  let data={}; try{ data=await res.json(); }catch(e){}
+  if(!res.ok) throw new Error(data.error||('http '+res.status));
+  return data;
+}
+function setAuth(token, user){
+  authToken=token; authUser=user;
+  if(token){ LS.setItem('nothing_token',token); LS.setItem('nothing_user',user); }
+  else { LS.removeItem('nothing_token'); LS.removeItem('nothing_user'); }
+  paintAccount();
+}
+function paintAccount(){
+  const inEl=$('#acctSignedIn'), outEl=$('#acctSignedOut');
+  if(!inEl||!outEl) return;
+  if(authToken){ inEl.classList.remove('hidden'); outEl.classList.add('hidden'); $('#acctName').textContent=authUser||'you'; }
+  else { inEl.classList.add('hidden'); outEl.classList.remove('hidden'); }
+}
+function acctMsg(id, text, cls){ const el=$('#'+id); if(!el)return; el.textContent=text||''; el.className='acctmsg'+(cls?' '+cls:''); }
+
+async function doSignup(){
+  const u=$('#acctUser').value.trim(), p=$('#acctPass').value;
+  if(!API_BASE){ acctMsg('acctMsg','Global accounts go live once the owner enables the free server.','err'); return; }
+  acctMsg('acctMsg','Creating…');
+  try{
+    const r=await api('/api/signup',{method:'POST',body:{username:u,password:p}});
+    setAuth(r.token, r.username); acctMsg('acctMsg','Welcome, '+r.username+'.','ok');
+    await syncScore(true); await loadBoard();
+  }catch(e){ acctMsg('acctMsg', e.message==='offline'?'Server not enabled yet.':e.message,'err'); }
+}
+async function doLogin(){
+  const u=$('#acctUser').value.trim(), p=$('#acctPass').value;
+  if(!API_BASE){ acctMsg('acctMsg','Global accounts go live once the owner enables the free server.','err'); return; }
+  acctMsg('acctMsg','Signing in…');
+  try{
+    const r=await api('/api/login',{method:'POST',body:{username:u,password:p}});
+    setAuth(r.token, r.username); acctMsg('acctMsg','Signed in.','ok');
+    await syncScore(true); await loadBoard();
+  }catch(e){ acctMsg('acctMsg', e.message==='offline'?'Server not enabled yet.':e.message,'err'); }
+}
+async function doLogout(){
+  try{ await api('/api/logout',{method:'POST',auth:true}); }catch(e){}
+  setAuth(null,null); acctMsg('acctMsg','','');
+}
+async function syncScore(quiet){
+  if(!authToken||!API_BASE) return;
+  try{
+    const r=await api('/api/score',{method:'POST',auth:true,body:{clicks:sumBuckets(buckets)}});
+    if($('#acctRank')) $('#acctRank').textContent = r.rank!=null?('#'+r.rank):'—';
+    if(!quiet) acctMsg('acctMsg2','Synced — you are rank #'+r.rank+'.','ok');
+  }catch(e){ if(!quiet) acctMsg('acctMsg2', e.message==='offline'?'Server not enabled yet.':e.message,'err'); }
+}
+async function loadBoard(){
+  const box=$('#globalBoard'); if(!box) return;
+  if(!API_BASE){ box.innerHTML='<div class="muted" style="font-size:.9rem">The global board turns on when the owner enables the free server. Your local ranks stay 100% real.</div>'; $('#lbCount').textContent=''; return; }
+  box.innerHTML='<div class="muted" style="font-size:.9rem">Loading…</div>';
+  try{
+    const r=await api('/api/leaderboard?limit=100');
+    if(!r.top||!r.top.length){ box.innerHTML='<div class="muted" style="font-size:.9rem">No one has clicked nothing yet. Be the first.</div>'; }
+    else{
+      box.innerHTML=r.top.map(row=>{
+        const me = authUser && row.username.toLowerCase()===authUser.toLowerCase();
+        const cls='lbrow'+(row.rank<=3?' top'+row.rank:'')+(me?' me':'');
+        return `<div class="${cls}"><span class="rk">${row.rank}</span><span class="nm">${escapeHtml(row.username)}</span><span class="ct">${row.clicks.toLocaleString()}</span></div>`;
+      }).join('');
+    }
+    $('#lbCount').textContent = r.count?('· '+r.count.toLocaleString()+' players'):'';
+  }catch(e){
+    box.innerHTML='<div class="muted" style="font-size:.9rem">Couldn\u2019t reach the board right now. Your local ranks are still accurate.</div>';
+  }
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// wire account buttons
+$('#btnSignup')&&($('#btnSignup').onclick=doSignup);
+$('#btnLogin') &&($('#btnLogin').onclick =doLogin);
+$('#btnLogout')&&($('#btnLogout').onclick=doLogout);
+$('#btnSync')  &&($('#btnSync').onclick  =()=>syncScore(false));
+paintAccount();
 
 renderChip();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}

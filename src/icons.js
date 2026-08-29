@@ -19,6 +19,9 @@ export const icons = {
   upload:  I('<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>'),
   check:   I('<path d="M20 6L9 17l-5-5"/>'),
   x:       I('<path d="M18 6L6 18M6 6l12 12"/>'),
+  trophy:  I('<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/>'),
+  userPlus:I('<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2"/><path d="M18 8v6M15 11h6"/>'),
+  sync:    I('<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>'),
 };
 
 // avatar "glyph" icons (used as profile pictures) — geometric, distinct

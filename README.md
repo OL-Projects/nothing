@@ -1,35 +1,49 @@
 # Nothing.
 
+A button that does nothing. The world presses it anyway.
+
 **Live:** https://ol-projects.github.io/nothing/
 
-A button. It does nothing. People all over the world press it anyway — and the counter is **real**.
+A cinematic, interstellar clicker. Tap a dark obsidian sphere floating in deep space;
+bioluminescent ripples travel across it from the exact point you touch. Your clicks are
+saved forever (crash-proof, local-first); the world's total is live and real.
 
-No account. No ads. No tracking. Nothing is collected. Just you, a button, and a genuine live tally of everyone on the planet who couldn't resist.
+## Features
+- **WebGL2 renderer** — PBR obsidian sphere, environment reflections, HDR bloom, ACES
+  filmic grade, film grain. Custom GLSL (no Three.js), ~single self-contained file.
+- **Physics** — momentum/flick orbit with inertia + damping, damped ripple wave-trains,
+  jelly impact response, idle drift. Adaptive quality auto-tunes to the display.
+- **Zero-latency clicks** — click path measured at p50 0ms / p95 0.5ms; sound + haptics.
+- **Crash-proof persistence** — IndexedDB + localStorage, bidirectional self-healing,
+  `navigator.storage.persist()`. Survives crash, reboot, offline, storage eviction.
+- **Stats** — hour-of-day + 14-day charts, peak hour, personal bests.
+- **Profile** — optional local nickname + avatar. No email, no tracking, no PII.
+- **Global leaderboard + accounts** — username/password, PBKDF2 auth, anti-cheat score
+  floor. Runs on Cloudflare Workers + D1 ($0). See `server/DEPLOY.md`.
+- **PWA** — installable, offline, full app icon suite, network-first shell updates.
+- **iOS** — PWA "Add to Home Screen" now ($0); native App Store wrapper scaffolded in `ios/`.
 
-## What it is
+## Layout
+```
+index.html        self-contained app (WebGL inlined from src/gl.js via build-inline.mjs)
+src/              logic.js, persist.js, gl.js, icons.js  (tested source of truth)
+test/             client unit + parity tests
+icon.svg          master app icon; icons/ = generated raster suite (build-icons.mjs)
+manifest.webmanifest, sw.js   PWA
+server/           Cloudflare Worker backend (accounts + leaderboard) + DEPLOY.md
+ios/              native App Store wrapper + submission checklist
+```
 
-- A cinematic, mysterious one-button page. The button is honestly labelled — it does nothing.
-- Press it and you learn you are the **Nth human** to do so. That number is a **real global counter** (shared across every visitor worldwide), not a fake.
-- A private, on-device journey: your personal press count, your first-ever rank, self-earned "titles" — stored only in *your* browser (`localStorage`), never sent anywhere.
-- Shareable: brag about your nothing.
-- Installable PWA, works after first load.
+## Develop
+```bash
+npm test                    # 41 tests (client + backend, real SQLite)
+node build-inline.mjs       # re-inline src/gl.js into index.html (run after editing gl.js)
+node build-icons.mjs        # regenerate icon suite from icon.svg
+node server/dev-bridge.mjs  # run the real backend locally on :8790
+```
 
-## Why
+## Cost & privacy
+$0 to run (GitHub Pages + Cloudflare free tier + free counter API). No ads, no third-party
+tracking, no personal data collected. Optional global account is username + password only.
 
-There is no why. That is the point. Everything online wants your attention, your data, your money. This wants nothing and gives it back in full.
-
-## Tech
-
-- 100% static — a single `index.html`, deployable on GitHub Pages.
-- **Performance-first click loop:** the click handler does *zero* network work — it's a pure counter bump plus a compositor-only ripple and a throttled haptic. A `requestAnimationFrame` render pump paints your running total at the display's native refresh (120Hz on ProMotion). Measured: ~0.16 ms per click, so clicking is limited only by how fast *you* physically click.
-- **Real world counter, batched:** your clicks accumulate locally and sync to a shared global integer in the background (debounced), via the free, CORS-open [abacus](https://abacus.jasoncameron.dev) counter — one POST per batch, never on the click path.
-- Pure logic (`src/logic.js`) is unit-tested: `npm test` (`node --test`).
-
-## Honesty
-
-- Your personal click count lives only in your browser (`localStorage`). No account, no cookies, no analytics, no personal data ever leaves your device.
-- The **world counter is real** — a genuine shared integer that starts at zero. The one caveat, stated plainly: because this app has *no backend* (to keep it free), the token that increments the world counter ships in the client. A determined person could therefore inflate the *world* total. That does not affect your own local count, and it's the honest cost of a $0, no-server design. If this ever mattered enough, the fix is a tiny serverless proxy — which would need hosting the project intentionally does without.
-
-## License
-
-MIT © 2026 OL-Projects.
+MIT.

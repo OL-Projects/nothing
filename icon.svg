@@ -1,7 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="110" fill="#050505"/>
-<circle cx="256" cy="256" r="120" fill="url(#g)" stroke="#22232b" stroke-width="3"/>
-<text x="256" y="300" font-family="Arial" font-size="150" font-weight="200" fill="#7cf3ff" text-anchor="middle">?</text>
-<defs><radialGradient id="g" cx="50%" cy="38%" r="70%">
-<stop offset="0%" stop-color="#1a1a22"/><stop offset="100%" stop-color="#0a0a0c"/></radialGradient></defs>
+  <defs>
+    <!-- deep space background -->
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#0a0d16"/>
+      <stop offset="55%" stop-color="#05060b"/>
+      <stop offset="100%" stop-color="#020204"/>
+    </radialGradient>
+    <!-- obsidian sphere body: lit upper-left, deep shadow lower-right -->
+    <radialGradient id="orb" cx="42%" cy="36%" r="72%">
+      <stop offset="0%" stop-color="#2b3550"/>
+      <stop offset="34%" stop-color="#141a2b"/>
+      <stop offset="70%" stop-color="#080b14"/>
+      <stop offset="100%" stop-color="#04060b"/>
+    </radialGradient>
+    <!-- cool fresnel rim -->
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0000" stop-opacity="0"/>
+      <stop offset="82%" stop-color="#0000" stop-opacity="0"/>
+      <stop offset="93%" stop-color="#3a6bd6" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#7cc2ff" stop-opacity="0.15"/>
+    </radialGradient>
+    <!-- soft specular highlight -->
+    <radialGradient id="spec" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#eaf3ff" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#bcd6ff" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#bcd6ff" stop-opacity="0"/>
+    </radialGradient>
+    <!-- atmospheric halo behind the orb -->
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2f6ad0" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#1a3a80" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0a1840" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- rounded app tile -->
+  <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+
+  <!-- a few sharp stars -->
+  <g fill="#cdd9f2">
+    <circle cx="96"  cy="120" r="1.6" opacity="0.8"/>
+    <circle cx="410" cy="150" r="1.3" opacity="0.65"/>
+    <circle cx="150" cy="380" r="1.4" opacity="0.7"/>
+    <circle cx="398" cy="392" r="1.7" opacity="0.85"/>
+    <circle cx="440" cy="256" r="1.1" opacity="0.5"/>
+    <circle cx="78"  cy="286" r="1.2" opacity="0.55"/>
+    <circle cx="330" cy="88"  r="1.0" opacity="0.45"/>
+  </g>
+
+  <!-- atmospheric halo -->
+  <circle cx="256" cy="262" r="180" fill="url(#halo)"/>
+
+  <!-- obsidian sphere -->
+  <circle cx="256" cy="256" r="140" fill="url(#orb)"/>
+  <!-- rim light -->
+  <circle cx="256" cy="256" r="140" fill="url(#rim)"/>
+  <!-- specular highlight, upper-left -->
+  <ellipse cx="212" cy="206" rx="46" ry="34" fill="url(#spec)"/>
 </svg>

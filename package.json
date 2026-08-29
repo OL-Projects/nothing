@@ -3,7 +3,24 @@
   "version": "1.0.0",
   "description": "A button that does nothing. The world presses it anyway. Real global counter, no accounts, no tracking.",
   "type": "module",
-  "scripts": { "test": "node --test" },
+  "scripts": {
+    "test": "node --test",
+    "test:server": "node --test server/test/api.test.js",
+    "build:icons": "node build-icons.mjs",
+    "build:inline": "node build-inline.mjs"
+  },
   "license": "MIT",
-  "keywords": ["nothing","button","useless","fun","viral","art","void","counter"]
+  "keywords": [
+    "nothing",
+    "button",
+    "useless",
+    "fun",
+    "viral",
+    "art",
+    "void",
+    "counter"
+  ],
+  "devDependencies": {
+    "sharp": "^0.33.5"
+  }
 }
