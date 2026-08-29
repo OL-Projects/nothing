@@ -300,12 +300,16 @@ export function initGL(canvas){
     const dt=Math.min(0.05,(now-lastFrame)/1000); lastFrame=now;
     const time=(now-start)/1000;
 
-    // --- adaptive quality: rolling avg frame time with hysteresis ---
+    // --- adaptive quality: distinguish GPU-can't-keep-up from healthy vsync cap ---
+    // 60Hz vsync = ~16.6ms/frame is HEALTHY, not slow. Only reduce when we're clearly
+    // missing frames (>22ms ≈ under 45fps). Restore when comfortably fast (<12ms ≈ 83fps+,
+    // reachable on 120Hz ProMotion). On a 60Hz display we sit in the neutral band and
+    // stay at full quality.
     frameAcc+=dt; frameN++;
     if(frameN>=60){
       const avg=frameAcc/frameN*1000;
-      if(avg>14 && qual>0.5) qual=0.5;         // dropping below ~70fps → reduce
-      else if(avg<9 && qual<1.0) qual=1.0;     // comfortably fast → restore
+      if(avg>22 && qual>0.5) qual=0.5;
+      else if(avg<12 && qual<1.0) qual=1.0;
       frameAcc=0; frameN=0;
     }
 

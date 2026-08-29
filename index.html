@@ -25,7 +25,8 @@
   html,body{height:100%; margin:0; overscroll-behavior:none; touch-action:none}
   body{background:#040406; color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
-    min-height:100dvh; overflow-x:hidden; position:relative; letter-spacing:.01em}
+    min-height:100dvh; overflow-x:hidden; position:relative; letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility}
 
   /* WebGL canvas fills the screen behind everything */
   #scene{position:fixed; inset:0; z-index:0; display:block; width:100%; height:100%; cursor:grab}
@@ -41,15 +42,18 @@
     display:flex; flex-direction:column; align-items:center;
     padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right)); pointer-events:none}
 
-  .brand{font-weight:300; letter-spacing:.42em; font-size:.8rem; color:var(--dim); margin:0; text-indent:.42em}
-  .tagline{color:var(--dimmer); font-size:.62rem; letter-spacing:.34em; text-transform:uppercase; margin:6px 0 0}
+  .brand{font-weight:200; letter-spacing:.62em; font-size:.82rem; color:var(--dim); margin:0; text-indent:.62em;
+    text-transform:uppercase}
+  .tagline{color:var(--dimmer); font-size:.56rem; letter-spacing:.52em; text-transform:uppercase; margin:9px 0 0;
+    text-indent:.52em; font-weight:300}
 
-  /* count — sits in the top block, ABOVE the sphere; fitted to width via JS */
-  .you{font-size:72px; font-weight:600; line-height:1; letter-spacing:-.02em; max-width:92vw; margin-top:22px;
-    font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 2px 40px rgba(95,208,255,.35), 0 0 14px rgba(0,0,0,.55);
+  /* count — sits in the top block, ABOVE the sphere; fitted to width via JS.
+     DUNE-grade: thin, monumental, wide optical spacing, quiet glow */
+  .you{font-size:72px; font-weight:200; line-height:1; letter-spacing:.01em; max-width:92vw; margin-top:26px;
+    font-variant-numeric:tabular-nums; color:#f4f7ff; text-shadow:0 2px 60px rgba(120,180,255,.22), 0 0 20px rgba(0,0,0,.5);
     will-change:transform,font-size; transform:translateZ(0); white-space:nowrap}
-  .youlbl{font-size:.6rem; letter-spacing:.36em; text-transform:uppercase; color:#8b93a8; margin-top:12px;
-    text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .youlbl{font-size:.56rem; letter-spacing:.46em; text-transform:uppercase; color:#7a839a; margin-top:16px;
+    text-indent:.46em; font-weight:300; text-shadow:0 1px 6px rgba(0,0,0,.8)}
   .rate{color:var(--accent); font-size:.76rem; margin-top:14px; min-height:1.1em; opacity:.9;
     font-variant-numeric:tabular-nums; letter-spacing:.02em}
   .cps-hi{color:var(--glow)}
@@ -57,8 +61,8 @@
     font-size:.66rem; letter-spacing:.14em; z-index:1; pointer-events:none; transition:opacity .6s}
 
   /* live world total */
-  .world{position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom)); z-index:3; text-align:center; color:var(--dim); font-size:.9rem}
-  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:600}
+  .world{position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom)); z-index:3; text-align:center; color:var(--dim); font-size:.9rem; font-weight:300; letter-spacing:.04em}
+  .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:500}
   .world .live{display:inline-block; width:6px; height:6px; border-radius:50%; background:#3ad07f; margin-right:8px;
     box-shadow:0 0 10px #3ad07f; vertical-align:middle; animation:pulse 2.4s infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
@@ -569,12 +573,16 @@ function initGL(canvas){
     const dt=Math.min(0.05,(now-lastFrame)/1000); lastFrame=now;
     const time=(now-start)/1000;
 
-    // --- adaptive quality: rolling avg frame time with hysteresis ---
+    // --- adaptive quality: distinguish GPU-can't-keep-up from healthy vsync cap ---
+    // 60Hz vsync = ~16.6ms/frame is HEALTHY, not slow. Only reduce when we're clearly
+    // missing frames (>22ms ≈ under 45fps). Restore when comfortably fast (<12ms ≈ 83fps+,
+    // reachable on 120Hz ProMotion). On a 60Hz display we sit in the neutral band and
+    // stay at full quality.
     frameAcc+=dt; frameN++;
     if(frameN>=60){
       const avg=frameAcc/frameN*1000;
-      if(avg>14 && qual>0.5) qual=0.5;         // dropping below ~70fps → reduce
-      else if(avg<9 && qual<1.0) qual=1.0;     // comfortably fast → restore
+      if(avg>22 && qual>0.5) qual=0.5;
+      else if(avg<12 && qual<1.0) qual=1.0;
       frameAcc=0; frameN=0;
     }
 
