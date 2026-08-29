@@ -18,6 +18,11 @@ test('index.html is self-contained (no ES module imports — works on file://)',
   assert.ok(!/type=["']module["']/.test(html), 'index.html script must not be type=module');
 });
 
+test('index.html inlines the tested display helpers (formatCount, fitFontPx)', () => {
+  assert.ok(html.includes('function formatCount'), 'formatCount must be inlined');
+  assert.ok(html.includes('function fitFontPx'), 'fitFontPx must be inlined');
+});
+
 test('inlined WebGL shader matches src/gl.js key constants', () => {
   // camera + FOV + sphere size that define the composition
   for (const marker of ['0.0,0.0,7.0', 'p*1.35', 'hitSphere', 'smoothstep(0.32,0.14,rr)',

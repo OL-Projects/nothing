@@ -1,10 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ordinal, realFromRaw, titleFor,
+  ordinal, realFromRaw, titleFor, formatCount, fitFontPx,
   bucketKey, dayKey, addClicks, totalClicks, clicksOnDay, clicksInHour,
   byHourOfDay, byDay, peakHour,
 } from '../src/logic.js';
+
+test('formatCount: exact below 1M, short form above', () => {
+  assert.equal(formatCount(0), '0');
+  assert.equal(formatCount(42), '42');
+  assert.equal(formatCount(123456), '123,456');
+  assert.equal(formatCount(999999), '999,999');
+  assert.equal(formatCount(1000000), '1M');
+  assert.equal(formatCount(1234567), '1.23M');
+  assert.equal(formatCount(12345678), '12.3M');
+  assert.equal(formatCount(123456789), '123M');
+  assert.equal(formatCount(5e9), '5B');
+  assert.equal(formatCount(2.5e12), '2.5T');
+});
+test('formatCount: negatives + junk clamp to 0/int', () => {
+  assert.equal(formatCount(-5), '0');
+  assert.equal(formatCount('abc'), '0');
+  assert.equal(formatCount(3.9), '3');
+});
+test('fitFontPx: shrinks long strings to fit a constrained width', () => {
+  // 11 chars at base 42 needs 11*42*0.62 = 286px; give it only 240px -> must shrink
+  const big = fitFontPx(11, 42, 80, 240);
+  assert.ok(big < 42, `long number must shrink below base when width is tight (got ${big})`);
+  assert.ok(big*11*0.62 <= 241, 'fitted width must not exceed available');
+  const small = fitFontPx(1, 42, 80, 300);  // "0" — plenty of room
+  assert.ok(small <= 80 && small >= 42, 'single digit uses up to max, not beyond');
+});
+test('fitFontPx: never returns absurd sizes', () => {
+  assert.ok(fitFontPx(20, 42, 80, 100) >= 10);
+  assert.ok(fitFontPx(1, 42, 80, 100000) <= 80);
+});
 
 test('ordinal basics + teens + separators', () => {
   assert.equal(ordinal(1), '1st');

@@ -41,22 +41,23 @@
   .brand{font-weight:300; letter-spacing:.42em; font-size:.8rem; color:var(--dim); margin:0; text-indent:.42em}
   .tagline{color:var(--dimmer); font-size:.62rem; letter-spacing:.34em; text-transform:uppercase; margin:6px 0 0}
 
-  /* count — the hero number, centered over the sphere */
+  /* count — the hero number, fitted to width via JS so it never overflows */
   .hero{position:fixed; top:0; left:0; right:0; bottom:0; z-index:1; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; pointer-events:none; transform:translateY(-8px)}
-  .you{font-size:clamp(2.6rem,14vw,5rem); font-weight:600; line-height:.95; letter-spacing:-.02em;
+    align-items:center; justify-content:center; pointer-events:none; transform:translateY(-8px);
+    padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+  .you{font-size:76px; font-weight:600; line-height:.95; letter-spacing:-.02em; max-width:92vw;
     font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 2px 40px rgba(95,208,255,.4), 0 0 12px rgba(0,0,0,.5);
-    will-change:transform; transform:translateZ(0)}
+    will-change:transform,font-size; transform:translateZ(0); white-space:nowrap}
   .youlbl{font-size:.6rem; letter-spacing:.36em; text-transform:uppercase; color:#aab3c9; margin-top:96px;
     text-shadow:0 1px 6px rgba(0,0,0,.8)}
   .rate{color:var(--accent); font-size:.76rem; margin-top:14px; min-height:1.1em; opacity:.9;
     font-variant-numeric:tabular-nums; letter-spacing:.02em}
   .cps-hi{color:var(--glow)}
-  .hint{position:fixed; bottom:118px; left:0; right:0; text-align:center; color:var(--dimmer);
+  .hint{position:fixed; bottom:calc(118px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:var(--dimmer);
     font-size:.66rem; letter-spacing:.14em; z-index:1; pointer-events:none; transition:opacity .6s}
 
   /* live world total */
-  .world{position:fixed; left:0; right:0; bottom:52px; z-index:3; text-align:center; color:var(--dim); font-size:.9rem}
+  .world{position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom)); z-index:3; text-align:center; color:var(--dim); font-size:.9rem}
   .world .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:600}
   .world .live{display:inline-block; width:6px; height:6px; border-radius:50%; background:#3ad07f; margin-right:8px;
     box-shadow:0 0 10px #3ad07f; vertical-align:middle; animation:pulse 2.4s infinite}
@@ -118,7 +119,7 @@
     border:1px solid var(--panelln); border-radius:999px; padding:9px 15px; font-size:.8rem}
   .uploadlbl .ic{width:15px; height:15px}
 
-  .foot{position:fixed; bottom:14px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.64rem; text-align:center}
+  .foot{position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; z-index:2; color:var(--dimmer); font-size:.64rem; text-align:center}
   body.sheeting .foot{display:none}
   .foot a{color:var(--dimmer); text-decoration:none; border-bottom:1px solid #191b24}
   .toast{position:fixed; bottom:70px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
@@ -126,6 +127,20 @@
     padding:11px 17px; border-radius:12px; font-size:.8rem; opacity:0; transition:all .3s; max-width:90vw; text-align:center}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
   .hidden{display:none !important}
+
+  /* adaptive: short / landscape screens — pull label closer, shrink offsets */
+  @media (max-height:560px){
+    .hero{transform:translateY(0)}
+    .youlbl{margin-top:70px}
+    .world{bottom:calc(12px + env(safe-area-inset-bottom))}
+    .hint{display:none}
+    #main{padding-top:56px}
+  }
+  /* very wide short (landscape phone): keep number readable, tighten vertical */
+  @media (max-height:460px) and (orientation:landscape){
+    .youlbl{margin-top:56px}
+    .brand{font-size:.7rem}
+  }
 </style>
 </head>
 <body>
@@ -360,6 +375,10 @@ setIc('icBack1','back');setIc('icBack2','back');setIc('icBack3','back');
 
 // ===== tested logic (mirrors src/logic.js) =====
 function titleFor(n){return n>=5000?'Legend of the Void':n>=1000?'Nothing Incarnate':n>=500?'Devout Clicker':n>=200?'Committed':n>=50?'Repeat Offender':n>=10?'Curious':n>=1?'Initiate':'';}
+function formatCount(n){n=Math.max(0,Math.floor(Number(n)||0));if(n<1000000)return n.toLocaleString('en-US');
+  const units=[['T',1e12],['B',1e9],['M',1e6]];for(const [suf,div] of units){if(n>=div){const v=n/div;const s=(v>=100?String(Math.round(v)):v>=10?v.toFixed(1):v.toFixed(2));return s.replace(/\.?0+$/,'')+suf;}}return String(n);}
+function fitFontPx(charCount,baseFontPx,maxFontPx,availWidthPx,r=0.62){charCount=Math.max(1,charCount);
+  let size=Math.min(maxFontPx,availWidthPx/(charCount*r));size=Math.max(10,Math.min(maxFontPx,size));return size;}
 function bucketKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'),h=String(d.getHours()).padStart(2,'0');return `${y}-${m}-${day}|${h}`;}
 function dayKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`;}
 function clicksOnDay(b,d){const p=dayKey(d)+'|';let t=0;for(const k in b){if(k.startsWith(p))t+=b[k];}return t;}
@@ -389,12 +408,12 @@ let profile={ name:LS.getItem('nothing_name')||'', av:LS.getItem('nothing_av')||
 let bestDay=Number(LS.getItem('nothing_bestday')||0);
 let bestCps=Number(LS.getItem('nothing_bestcps')||0);
 let dirty=true, displayMine=mine;
-const youEl=$('#youN'); youEl.textContent=mine.toLocaleString();
+const youEl=$('#youN'); youEl.textContent=formatCount(mine);
 
 (async()=>{
   const idbBuckets=await idbGet('buckets'); const idbTotal=await idbGet('total');
   const r=reconcile(idbBuckets, buckets, Math.max(Number(idbTotal)||0, Number(LS.getItem('nothing_total')||0)), '~recovered');
-  buckets=r.buckets; mine=r.total; displayMine=mine; dirty=true; youEl.textContent=mine.toLocaleString(); persist();
+  buckets=r.buckets; mine=r.total; displayMine=mine; dirty=true; youEl.textContent=formatCount(mine); fitNumber(formatCount(mine)); persist();
 })();
 if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
 
@@ -448,11 +467,21 @@ canvas.addEventListener('pointercancel', ()=>{ down=null; canvas.classList.remov
 addEventListener('keydown', e=>{ if((e.code==='Space'||e.code==='Enter') && $('#main').classList.contains('active')){ e.preventDefault(); registerClick(0.5,0.5); }});
 
 // ===== number render pump =====
-const rateEl=$('#rate'); let lastRate=-1;
+const rateEl=$('#rate'); let lastRate=-1; let lastFitStr='';
+const MAX_FONT=96, BASE_FONT=76;
+function fitNumber(str){
+  if(str===lastFitStr) return; lastFitStr=str;
+  // available width = min(sphere-ish band, viewport with padding). Cap so it never
+  // overflows the orb badly on desktop nor the screen on phones.
+  const vw=window.innerWidth;
+  const avail=Math.min(vw*0.9, 560); // 90% viewport, capped
+  const size=fitFontPx(str.length, BASE_FONT, MAX_FONT, avail);
+  youEl.style.fontSize=size.toFixed(1)+'px';
+}
 function frame(){
   if(dirty){
     if(displayMine!==mine){const diff=mine-displayMine;displayMine=Math.abs(diff)<=2?mine:displayMine+Math.ceil(diff*0.5);
-      youEl.textContent=displayMine.toLocaleString();
+      const str=formatCount(displayMine); youEl.textContent=str; fitNumber(str);
       youEl.animate?.([{transform:'scale(1.12) translateZ(0)'},{transform:'scale(1) translateZ(0)'}],{duration:110,easing:'ease-out'});
     } else dirty=false;
   }
@@ -460,11 +489,14 @@ function frame(){
     rateEl.innerHTML=c>=1?`${c} click${c>1?'s':''}/sec ${c>=8?'<span class="cps-hi">unstoppable</span>':c>=4?'— nice':''}`:'';}
   requestAnimationFrame(frame);
 }
+// initial fit + refit on resize/rotate
+fitNumber(formatCount(mine));
+addEventListener('resize',()=>{ lastFitStr=''; fitNumber(formatCount(displayMine)); });
 requestAnimationFrame(frame);
 
 // ===== world counter (batched, off click path) =====
 const worldEl=$('#worldN');
-function renderWorld(){worldEl.textContent=((worldTotal||0)+pendingWorld).toLocaleString();}
+function renderWorld(){worldEl.textContent=formatCount((worldTotal||0)+pendingWorld);}
 async function fetchWorld(){try{const r=await fetch(`${COUNTER}/get/${NS}/${KEY}`,{cache:'no-store'});const d=await r.json();if(typeof d.value==='number'){worldTotal=d.value;renderWorld();}}catch(e){}}
 async function syncWorld(){ if(pendingWorld<=0){persist();return;} const batch=pendingWorld;pendingWorld=0;persist();
   try{const r=await fetch(`${COUNTER}/update/${NS}/${KEY}?value=${batch}`,{method:'POST',headers:{'Authorization':`Bearer ${TOKEN}`}});const d=await r.json();if(typeof d.value==='number')worldTotal=d.value;renderWorld();}catch(e){pendingWorld+=batch;}}
