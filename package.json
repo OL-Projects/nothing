@@ -1,0 +1,9 @@
+{
+  "name": "nothing",
+  "version": "1.0.0",
+  "description": "A button that does nothing. The world presses it anyway. Real global counter, no accounts, no tracking.",
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "license": "MIT",
+  "keywords": ["nothing","button","useless","fun","viral","art","void","counter"]
+}

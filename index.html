@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Nothing.</title>
+<meta name="description" content="A button. It does nothing. People all over the world are pressing it anyway. Are you sure you won't?">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://ol-projects.github.io/nothing/">
+<meta property="og:title" content="Nothing.">
+<meta property="og:description" content="A button. It does nothing. Thousands press it anyway. Will you?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ol-projects.github.io/nothing/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root{
+    --bg:#050505; --ink:#ececec; --dim:#6a6a6a; --dimmer:#3a3a3a;
+    --glow:#7cf3ff; --accent:#c9a2ff; --warn:#ffd166; --line:#161616;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 12%, #0d0d12 0%, #050505 60%, #000 100%);
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100dvh; overflow:hidden; position:relative; text-align:center;
+    user-select:none; padding-bottom:64px;
+  }
+  #stars{position:fixed; inset:0; z-index:0; pointer-events:none}
+  .stage{position:relative; z-index:2; width:100%; max-width:640px; padding:24px}
+
+  /* intro cinematic */
+  #intro{position:fixed; inset:0; z-index:5; background:#000; display:flex; align-items:center; justify-content:center;
+    transition:opacity 1.2s ease; text-align:center; padding:24px}
+  #intro.gone{opacity:0; pointer-events:none}
+  #introTxt{font-size:clamp(1rem,4.5vw,1.6rem); color:var(--dim); letter-spacing:.5px; min-height:2em;
+    font-weight:300}
+  #introTxt .cursor{display:inline-block; width:.6ch; animation:blink 1s steps(1) infinite; color:var(--glow)}
+  @keyframes blink{50%{opacity:0}}
+
+  h1{font-weight:200; letter-spacing:.18em; font-size:clamp(1.1rem,5vw,1.5rem); color:var(--dim); margin:0 0 2px}
+  .sub{color:var(--dimmer); font-size:.8rem; letter-spacing:.28em; text-transform:uppercase; margin-bottom:40px}
+
+  .btnwrap{position:relative; display:flex; align-items:center; justify-content:center; margin:10px auto 26px}
+  #btn{
+    width:190px; height:190px; border-radius:50%; cursor:pointer; position:relative;
+    background:radial-gradient(circle at 50% 38%, #1a1a22, #0a0a0c 70%);
+    border:1px solid #22232b; color:var(--ink); font-size:1rem; font-weight:300; letter-spacing:.1em;
+    box-shadow:0 0 0 1px #000, 0 18px 50px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05);
+    transition:transform .08s ease, box-shadow .3s ease; outline:none;
+  }
+  #btn:hover{box-shadow:0 0 0 1px #000, 0 0 40px rgba(124,243,255,.10), 0 18px 50px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06)}
+  #btn:active{transform:scale(.955)}
+  #btn .q{font-size:2.4rem; color:var(--glow); opacity:.85; font-weight:200; text-shadow:0 0 24px rgba(124,243,255,.35)}
+  #btn .lbl{position:absolute; bottom:34px; left:0; right:0; font-size:.68rem; letter-spacing:.24em; color:var(--dimmer); text-transform:uppercase}
+  .ring{position:absolute; width:190px; height:190px; border-radius:50%; border:1px solid var(--glow); opacity:0; pointer-events:none}
+
+  .reveal{min-height:120px}
+  .reveal .big{font-size:clamp(1.15rem,5vw,1.7rem); font-weight:300; line-height:1.4; margin:0 0 6px}
+  .reveal .big b{color:var(--glow); font-weight:500}
+  .reveal .small{color:var(--dim); font-size:.92rem; line-height:1.5; margin:8px auto 0; max-width:460px}
+  .reveal .snark{color:var(--accent); font-size:.9rem; margin-top:14px; font-style:italic; opacity:.9}
+
+  .globe{margin:30px auto 6px; color:var(--dim); font-size:.82rem; letter-spacing:.05em}
+  .globe .n{color:var(--ink); font-variant-numeric:tabular-nums; font-weight:500}
+  .live{display:inline-block; width:7px; height:7px; border-radius:50%; background:#37d67a; margin-right:7px;
+    box-shadow:0 0 8px #37d67a; animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:26px}
+  button.act{background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:999px;
+    padding:10px 18px; font-size:.82rem; letter-spacing:.04em; cursor:pointer; transition:all .2s}
+  button.act:hover{color:var(--ink); border-color:#2a2a2a}
+  button.act.primary{color:var(--glow); border-color:rgba(124,243,255,.25)}
+
+  .foot{position:fixed; bottom:14px; left:0; right:0; z-index:2; color:var(--dimmer); font-size:.7rem; letter-spacing:.06em}
+  .foot a{color:var(--dimmer); text-decoration:none; border-bottom:1px solid #1a1a1a}
+  .youline{color:var(--dim); font-size:.82rem; margin-top:16px; min-height:1.2em}
+  .youline b{color:var(--accent)}
+  .hidden{display:none !important}
+  .toast{position:fixed; bottom:56px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9;
+    background:#111; border:1px solid #262626; color:var(--ink); padding:10px 16px; border-radius:10px;
+    font-size:.82rem; opacity:0; transition:all .3s}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<div id="intro"><div id="introTxt"></div></div>
+
+<div class="stage">
+  <h1 id="title" class="hidden">NOTHING</h1>
+  <div class="sub hidden" id="sub">it does what it says</div>
+
+  <div class="btnwrap hidden" id="btnwrap">
+    <div class="ring" id="ring"></div>
+    <button id="btn" aria-label="A button that does nothing">
+      <span class="q">?</span>
+      <span class="lbl">press</span>
+    </button>
+  </div>
+
+  <div class="reveal hidden" id="reveal"></div>
+  <div class="youline hidden" id="youline"></div>
+
+  <div class="globe hidden" id="globe">
+    <span class="live"></span>The world has pressed nothing <span class="n" id="globalN">…</span> times.
+  </div>
+
+  <div class="row hidden" id="actions">
+    <button class="act primary" id="again">Press it again</button>
+    <button class="act" id="share">Share your nothing</button>
+    <button class="act" id="why">Why?</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="foot">
+  <span id="footTxt">Nothing™ · free · no ads · nothing is collected</span>
+  · <a href="https://github.com/OL-Projects/nothing" rel="noopener">source</a>
+</div>
+
+<script type="module">
+const $=(s)=>document.querySelector(s);
+const COUNTER='https://abacus.jasoncameron.dev';
+const NS='nothing-ol', KEY='global-presses', BASELINE=1; // baseline = init hit, subtracted from real signal
+
+// ---------- starfield ----------
+const cv=$('#stars'), cx=cv.getContext('2d');
+let stars=[];
+function resize(){cv.width=innerWidth;cv.height=innerHeight;
+  stars=Array.from({length:Math.min(140,Math.floor(innerWidth*innerHeight/9000))},()=>({
+    x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.3+.2,
+    a:Math.random()*.6+.1,s:Math.random()*.4+.05}));}
+resize();addEventListener('resize',resize);
+(function twinkle(){cx.clearRect(0,0,cv.width,cv.height);
+  for(const s of stars){s.a+=Math.sin(Date.now()*.002*s.s)*.01;
+    cx.globalAlpha=Math.max(.05,Math.min(.8,s.a));cx.fillStyle='#9fb4ff';
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();}
+  requestAnimationFrame(twinkle);})();
+
+// ---------- local state (per-visitor, private, no PII) ----------
+const LS=window.localStorage;
+let mine=Number(LS.getItem('nothing_mine')||0);
+let firstRank=LS.getItem('nothing_firstrank');   // the # you were on your first press
+let seconds=Number(LS.getItem('nothing_seconds')||0);
+
+// ---------- intro cinematic ----------
+const lines=[
+  'Somewhere, right now, someone is about to press a button.',
+  'The button does nothing.',
+  'They know it does nothing.',
+  'They press it anyway.',
+];
+const introTxt=$('#introTxt');
+let li=0;
+function typeLine(text,done){
+  let i=0; introTxt.innerHTML='';
+  const span=document.createElement('span'); introTxt.appendChild(span);
+  const cur=document.createElement('span'); cur.className='cursor'; cur.textContent='▌'; introTxt.appendChild(cur);
+  const t=setInterval(()=>{span.textContent=text.slice(0,++i);
+    if(i>=text.length){clearInterval(t);setTimeout(done,text===lines[lines.length-1]?900:750);}},34);
+}
+function runIntro(){
+  if(LS.getItem('nothing_seen')){endIntro();return;}
+  (function next(){ if(li>=lines.length){endIntro();return;}
+    typeLine(lines[li++],next); })();
+}
+function endIntro(){
+  LS.setItem('nothing_seen','1');
+  $('#intro').classList.add('gone');
+  ['#title','#sub','#btnwrap','#globe','#footTxt'].forEach(s=>$(s)?.classList.remove('hidden'));
+  refreshGlobal();
+  if(mine>0) showReturning();
+}
+setTimeout(runIntro, 400);
+// allow skip
+$('#intro').addEventListener('click',()=>{if(!$('#intro').classList.contains('gone'))endIntro();});
+
+// ---------- the reveal copy (mysterious, sarcastic, never insulting) ----------
+const firstReveals=[
+  n=>`You pressed <b>nothing</b>.<div class="small">And yet — something happened. You are the <b>${ordinal(n)}</b> human to do this. That number is real. Sit with that.</div>`,
+];
+const snarks=[
+  'A bold use of a finite life.',
+  'Nothing has never felt so personal.',
+  'The button remains unmoved. Unlike you.',
+  'Statistically, you will press it again.',
+  'Curiosity: 1. Dignity: also somehow 1.',
+  'You expected nothing. We overdelivered.',
+  'This changes everything. It changes nothing.',
+  'Somewhere, a philosopher just felt validated.',
+];
+const repeatReveals=[
+  'Again? The button admires your consistency.',
+  'Still nothing. Beautifully, reliably nothing.',
+  'You and this button have a real thing going.',
+  'Nothing happened. But it happened *to you* this time.',
+  'The void acknowledges your dedication.',
+  'You are now measurably more experienced at nothing.',
+];
+
+function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return n.toLocaleString()+(s[(v-20)%10]||s[v]||s[0]);}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+
+// ---------- global counter ----------
+async function refreshGlobal(){
+  try{const r=await fetch(`${COUNTER}/get/${NS}/${KEY}`);const d=await r.json();
+    const real=Math.max(0,(d.value||0)-BASELINE);
+    animateNum($('#globalN'), real);
+  }catch(e){$('#globalN').textContent='(the world is quiet)';}
+}
+async function pressGlobal(){
+  try{const r=await fetch(`${COUNTER}/hit/${NS}/${KEY}`);const d=await r.json();
+    return Math.max(0,(d.value||0)-BASELINE);
+  }catch(e){return null;}
+}
+function animateNum(el,to){
+  const from=Number(String(el.textContent).replace(/[^\d]/g,''))||0;
+  const dur=700,t0=performance.now();
+  (function step(t){const p=Math.min(1,(t-t0)/dur);const v=Math.round(from+(to-from)*(1-Math.pow(1-p,3)));
+    el.textContent=v.toLocaleString();if(p<1)requestAnimationFrame(step);})(t0);
+}
+
+// ---------- press handling ----------
+let busy=false;
+async function doPress(){
+  if(busy)return; busy=true;
+  ripple();
+  const globalRank=await pressGlobal();
+  mine++; LS.setItem('nothing_mine',String(mine));
+  const rank = globalRank!=null?globalRank:'∞';
+  if(!firstRank && globalRank!=null){firstRank=String(globalRank);LS.setItem('nothing_firstrank',firstRank);}
+
+  const rev=$('#reveal'); rev.classList.remove('hidden');
+  if(mine===1){
+    rev.innerHTML = firstReveals[0](globalRank!=null?globalRank:'?') +
+      `<div class="snark">${pick(snarks)}</div>`;
+  }else{
+    rev.innerHTML = `<div class="big">${pick(repeatReveals)}</div>`+
+      `<div class="snark">${pick(snarks)}</div>`;
+  }
+  updateYou(rank);
+  $('#actions').classList.remove('hidden');
+  $('#globe').classList.remove('hidden');
+  if(globalRank!=null) animateNum($('#globalN'), globalRank);
+  fadeIn(rev);
+  busy=false;
+}
+function updateYou(rank){
+  const yl=$('#youline'); yl.classList.remove('hidden');
+  const badge = mine>=100?'Centurion of Nothing':mine>=50?'Devout':mine>=25?'Committed':mine>=10?'Curious++':mine>=3?'Repeat Offender':'Initiate';
+  yl.innerHTML=`Your presses: <b>${mine}</b> · rank on this press: <b>#${rank.toLocaleString?rank.toLocaleString():rank}</b> · title: <b>${badge}</b>`;
+}
+function showReturning(){
+  $('#reveal').classList.remove('hidden');
+  $('#reveal').innerHTML=`<div class="big">You came <b>back</b>.</div>`+
+    `<div class="small">You have pressed nothing <b>${mine}</b> time${mine>1?'s':''}. You once were the ${firstRank?ordinal(Number(firstRank)):'?'} person alive to do this.</div>`+
+    `<div class="snark">${pick(snarks)}</div>`;
+  $('#youline').classList.remove('hidden');
+  updateYou(firstRank||'?');
+  $('#actions').classList.remove('hidden');
+}
+
+// ripple ring
+function ripple(){const r=$('#ring');r.style.animation='none';void r.offsetWidth;
+  r.animate([{transform:'scale(1)',opacity:.5},{transform:'scale(1.6)',opacity:0}],{duration:700,easing:'ease-out'});}
+function fadeIn(el){el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:500,easing:'ease-out'});}
+
+$('#btn').addEventListener('click',doPress);
+$('#again').addEventListener('click',doPress);
+$('#why').addEventListener('click',()=>{
+  const rev=$('#reveal');rev.classList.remove('hidden');
+  rev.innerHTML=`<div class="big">Why?</div>`+
+    `<div class="small">There is no why. That is the entire point. Millions of moments online demand your attention, your data, your money. This one asks for nothing and gives it back in full. The counter is real. Your curiosity is real. Everything else is up to you.</div>`+
+    `<div class="snark">Also: nothing is collected. No account, no tracking, no ads. Just you and the void.</div>`;
+  fadeIn(rev);
+});
+$('#share').addEventListener('click',shareNothing);
+
+async function shareNothing(){
+  const url='https://ol-projects.github.io/nothing/';
+  const rank = firstRank?ordinal(Number(firstRank)):'one of many';
+  const text=`I pressed a button that does nothing. I was the ${rank} person alive to do it. My total: ${mine}. Your turn: ${url}`;
+  try{
+    if(navigator.share){await navigator.share({title:'Nothing.',text,url});return;}
+  }catch(e){}
+  try{await navigator.clipboard.writeText(text);toast('Copied. Now inflict it on a friend.');}
+  catch(e){toast(text);}
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3200);}
+
+// PWA
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
